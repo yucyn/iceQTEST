@@ -6,6 +6,7 @@ export function position(role,t){return sample(LESSON.roles[role]?.points||LESSO
 export function puck(t){
  t=clamp(t,0,LESSON.duration);
  const segment=LESSON.puckSegments.find(s=>t>=s.start&&t<s.end)||LESSON.puckSegments.at(-1);
+ if(segment.kind==='path')return sample(segment.points,t);
  if(segment.kind==='hold')return {...segment.point};
  if(segment.kind==='follow')return position(segment.role,t);
  const u=clamp((t-segment.start)/(segment.end-segment.start),0,1),a=segment.fromPoint||position(segment.fromRole,segment.start),b=position(segment.toRole,segment.end);

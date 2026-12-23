@@ -1,3 +1,5 @@
+import {integrate} from './practice-plans.mjs';
+import {practices} from '../dist/practice-data.js';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,relative} from 'node:path';
@@ -7,7 +9,7 @@ export async function readContent(directory=resolve(root,'content')){
  const catalog=JSON.parse(await readFile(resolve(directory,'catalog.json'),'utf8'));
  if(catalog.schemaVersion!==1||!Array.isArray(catalog.courses)||!catalog.courses.length||Object.keys(catalog).some(k=>!['schemaVersion','courses'].includes(k)))throw new Error('catalog.json 格式錯誤');
  if(new Set(catalog.courses).size!==catalog.courses.length)throw new Error('catalog.json 有重複檔案');
- const courses=[];for(const name of catalog.courses){if(typeof name!=='string'||!/^courses\/[a-z0-9-]+\.json$/.test(name))throw new Error('課程路徑格式錯誤');const course=JSON.parse(await readFile(resolve(directory,name),'utf8'));if(name!==`courses/${course.id}.json`)throw new Error(`檔名與課程 ID 不一致：${name}`);courses.push(course);}return assertValidCourses(courses);
+ const courses=[];for(const name of catalog.courses){if(typeof name!=='string'||!/^courses\/[a-z0-9-]+\.json$/.test(name))throw new Error('課程路徑格式錯誤');const course=JSON.parse(await readFile(resolve(directory,name),'utf8'));if(name!==`courses/${course.id}.json`)throw new Error(`檔名與課程 ID 不一致：${name}`);courses.push(course);}return assertValidCourses(integrate(assertValidCourses(courses),practices));
 }
 export async function buildContent(){
  const courses=await readContent();const destination=resolve(root,'dist/content');await mkdir(destination,{recursive:true});
