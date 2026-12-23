@@ -5,12 +5,14 @@ const keys=new Set();let analog={x:0,y:0};let game,frame=0,last=0,acc=0,replayIn
 const roles=['C','LW','RW','LD','RD'];
 function player(team,i,x,y){return {id:team+roles[i],team,role:roles[i],x,y,vx:0,vy:0,r:R,seek:null};}
 const START=[[430,300],[318,165],[318,435],[215,245],[215,355],[590,300],[695,165],[695,435],[790,245],[790,355]];
-function newGame(){game={players:START.map(([x,y],i)=>player(i<5?'H':'A',i%5,x,y)),puck:{x:446,y:300,vx:0,vy:0,owner:'HC',flight:null},selected:'HC',running:false,mode:'play',time:0,score:[0,0],history:[],message:'開球準備。按開始進行即時對弈。',coach:{title:'觀察位置',text:'按開始，注意持球者與防守者之間的距離。'},lastCoach:'',cool:0,resetIn:0,stealCooldown:0,contest:{attacker:null,owner:null,elapsed:0}};keys.clear();analog={x:0,y:0};setKnob(0,0);renderUI();draw();}
+let liveSession=null;
+function newGame(){liveSession=null;acc=0;game={players:START.map(([x,y],i)=>player(i<5?'H':'A',i%5,x,y)),puck:{x:446,y:300,vx:0,vy:0,owner:'HC',flight:null},selected:'HC',running:false,mode:'play',time:0,score:[0,0],history:[],message:'開球準備。按開始進行即時對弈。',coach:{title:'觀察位置',text:'按開始，注意持球者與防守者之間的距離。'},lastCoach:'',cool:0,resetIn:0,stealCooldown:0,contest:{attacker:null,owner:null,elapsed:0}};keys.clear();analog={x:0,y:0};setKnob(0,0);renderUI();draw();}
 const byId=id=>game.players.find(p=>p.id===id),carrier=()=>byId(game.puck.owner);
 function setting(id){return Number($(id).value)||1;}
 function info(title,text,tag){if(game.lastCoach===tag)return;game.lastCoach=tag;game.coach={title,text};$('coachTitle').textContent=title;$('coachText').textContent=text;}
 function message(s){game.message=s;$('status').textContent=s;}
 function renderUI(){
+ for(const id of ['switch','receiver','pass','shoot','steal','speed','difficulty'])$(id).disabled=!!liveSession;
  $('home').textContent=game.score[0];$('away').textContent=game.score[1];
  const mm=Math.floor(game.time/60),ss=Math.floor(game.time%60);$('clock').textContent=String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
  $('toggle').textContent=game.running?'暫停':'開始';$('toggle').disabled=game.mode==='replay';
@@ -81,7 +83,7 @@ function steal(){
  info('球權轉換','成功搶球後，觀察兩側隊友的出球路線。','tackle'+Math.floor(game.time));
 }
 function shoot(){if(!game.running||game.mode!=='play')return;const owner=carrier();if(!owner||owner.team!=='H'){message('青隊持球後才能射門。');return;}const v=norm(910-owner.x,300-owner.y);game.puck.owner=null;game.puck.flight={team:'H',shot:true,time:0};game.puck.x=owner.x+v.x*20;game.puck.y=owner.y+v.y*20;game.puck.vx=v.x*590;game.puck.vy=v.y*590;game.cool=.4;message(owner.role+' 射門！');info('射門路線','觀察守門員與防守者是否封住射門角度。','shot-action');}
-function switchPlayer(){const h=game.players.filter(p=>p.team==='H');let i=h.findIndex(p=>p.id===game.selected);game.selected=h[(i+1)%h.length].id;message('控制球員：'+byId(game.selected).role);renderUI();}
+function switchPlayer(){if(liveSession)return;const h=game.players.filter(p=>p.team==='H');let i=h.findIndex(p=>p.id===game.selected);game.selected=h[(i+1)%h.length].id;message('控制球員：'+byId(game.selected).role);renderUI();}
 function score(team){game.score[team==='H'?0:1]++;message((team==='H'?'青隊':'紅隊')+' 得分！重新開球。');info('攻防轉換','進球後重新開球，觀察防守者是否有封堵射門路線。','goal'+game.time);resetFaceoff(team);renderUI();}
 function unitTo(a,b){return norm(b.x-a.x,b.y-a.y);}
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy||1,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/d,0,1);return Math.hypot(a.x+dx*t-p.x,a.y+dy*t-p.y);}
@@ -198,8 +200,16 @@ function update(dt){
   }else g.contest={attacker:null,owner:null,elapsed:0};
  }else g.contest={attacker:null,owner:null,elapsed:0};
  guideTimer+=dt;if(guideTimer>.65){guide();guideTimer=0;}
- if(Math.floor(g.time*10)%3===0)g.history.push(snapshot());if(g.history.length>1200)g.history.shift();
+ if(Math.floor(g.time*10)%3===0)recordFrame();
  if(Math.floor(g.time*10)%5===0)renderUI();
+}
+function recordFrame(){
+ const frames=game.history;
+ const frame=snapshot();
+ // Keep a new selection or shot even if no physics step has elapsed.
+ if(frames.length && frames[frames.length-1].time===frame.time)frames[frames.length-1]=frame;
+ else frames.push(frame);
+ if(frames.length>1200)frames.shift();
 }
 function snapshot(){return {players:game.players.map(p=>[p.x,p.y]),puck:[game.puck.x,game.puck.y],selected:game.selected,owner:game.puck.owner,time:game.time,score:[...game.score]};}
 function draw(){
@@ -216,10 +226,34 @@ function draw(){
  ctx.fillStyle='#4a6767';ctx.font='14px system-ui';ctx.textAlign='left';ctx.fillText('← 防守',52,32);ctx.textAlign='right';ctx.fillText('進攻 →',900,32);
  if(game.mode==='replay'){ctx.fillStyle='#17383aba';ctx.fillRect(365,15,230,35);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.fillText('REPLAY · 動作回放',480,39);}
 }
-function replayStep(){if(replayIndex>=game.history.length){stopReplay();return;}const s=game.history[replayIndex++];s.players.forEach((a,i)=>{game.players[i].x=a[0];game.players[i].y=a[1]});game.puck.x=s.puck[0];game.puck.y=s.puck[1];game.puck.owner=s.owner;game.selected=s.selected;game.time=s.time;game.score=s.score;if(replayIndex%5===0)renderUI();}
-function stopReplay(){game.mode='play';game.running=false;message('回放已結束。按開始繼續。');renderUI();}
-function tick(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(game.mode==='replay'){acc+=dt;while(acc>=.12&&game.mode==='replay'){replayStep();acc-=.12;}}else if(game.running){acc+=dt;let loops=0;while(acc>=1/60&&loops++<4){update(1/60);acc-=1/60;}}draw();frame=requestAnimationFrame(tick);}
-$('toggle').addEventListener('click',()=>{game.running=!game.running;message(game.running?'即時對弈進行中。':'已暫停。');renderUI();});
+function replayStep(){if(replayIndex>=game.history.length){stopReplay();return;}const s=game.history[replayIndex++];s.players.forEach((a,i)=>{game.players[i].x=a[0];game.players[i].y=a[1]});game.puck.x=s.puck[0];game.puck.y=s.puck[1];game.puck.owner=s.owner;game.selected=s.selected;game.time=s.time;game.score=s.score;if(replayIndex%5===0||replayIndex===game.history.length)renderUI();}
+function startReplay(){
+ if(game.history.length<3)return;
+ game.running=false;
+ recordFrame();
+ liveSession={game,acc,receiver:$('receiver').value};
+ // Only the display copy is advanced by replayStep. History is read-only.
+ game={...game,mode:'replay',players:game.players.map(p=>({...p})),puck:{...game.puck}};
+ replayIndex=0;
+ acc=0;
+ keys.clear();
+ releaseJoy();
+ message('正在回放本局動作。');
+ renderUI();
+}
+function stopReplay(){
+ const saved=liveSession;
+ liveSession=null;
+ game=saved.game;
+ acc=saved.acc;
+ keys.clear();
+ releaseJoy();
+ message('回放已結束。按開始繼續。');
+ renderUI();
+ $('receiver').value=saved.receiver;
+}
+function tick(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(game.mode==='replay'){acc+=dt;while(acc>=.12&&game.mode==='replay'){acc-=.12;replayStep();}}else if(game.running){acc+=dt;let loops=0;while(acc>=1/60&&loops++<4){update(1/60);acc-=1/60;}}draw();frame=requestAnimationFrame(tick);}
+$('toggle').addEventListener('click',()=>{if(liveSession)return;game.running=!game.running;if(!game.running)recordFrame();message(game.running?'即時對弈進行中。':'已暫停。');renderUI();});
 $('reset').addEventListener('click',()=>{newGame();message('已重新開局。');});
 $('switch').addEventListener('click',switchPlayer);
 // Fire actions on touch-down rather than waiting for a synthetic click. This allows
@@ -243,7 +277,7 @@ function bindLiveAction(id,action){
 bindLiveAction('pass',pass);
 bindLiveAction('shoot',shoot);
 bindLiveAction('steal',steal);
-$('replay').addEventListener('click',()=>{if(game.mode==='replay'){stopReplay();return;}if(game.history.length<3)return;game.running=false;game.mode='replay';replayIndex=0;acc=0;message('正在回放本局動作。');renderUI();});
+$('replay').addEventListener('click',()=>liveSession?stopReplay():startReplay());
 canvas.addEventListener('pointerdown',e=>{if(game.mode==='replay')return;const b=canvas.getBoundingClientRect(),p={x:(e.clientX-b.left)*960/b.width,y:(e.clientY-b.top)*600/b.height};const h=game.players.filter(x=>x.team==='H').sort((a,b)=>dist(a,p)-dist(b,p));if(h[0]&&dist(h[0],p)<30){game.selected=h[0].id;message('控制球員：'+h[0].role);renderUI();}else{byId(game.selected).seek={x:clamp(p.x,65,895),y:clamp(p.y,73,527)};}canvas.focus();});
 const bindKeys={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
 window.addEventListener('keydown',e=>{const tag=e.target.tagName;if(['INPUT','SELECT','TEXTAREA'].includes(tag))return;const key=e.key.toLowerCase();if(bindKeys[key]){e.preventDefault();keys.add(bindKeys[key]);}else if(!e.repeat&&key==='q')switchPlayer();else if(!e.repeat&&key==='j')pass();else if(!e.repeat&&key==='k')shoot();else if(!e.repeat&&key==='l')steal();else if(!e.repeat&&key===' '){e.preventDefault();if(game.mode!=='replay')$('toggle').click();}});
