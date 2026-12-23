@@ -1,0 +1,22 @@
+#drillLibrary{margin:0 0 14px;color:#12363c;scroll-margin-top:75px}
+#drillLibrary details{border:1px solid #b8d3cb;background:#fff;border-radius:16px;overflow:hidden}
+#drillLibrary summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#123b40;color:#fff;padding:17px 20px;font-size:18px;font-weight:800}
+#drillLibrary summary b{font-size:13px;color:#bde7ce;margin-left:6px}
+#drillLibrary small{font-size:13px;color:#dbf2ec}
+#drillLibrary small:after{content:' ＋'}
+#drillLibrary details[open] small:after{content:' －'}
+#drillLibrary .pf,#drillLibrary .pg{display:grid;gap:10px;padding:15px 18px}
+#drillLibrary .pf{grid-template-columns:1fr auto auto;background:#f2f7f4}
+#drillLibrary .pg{grid-template-columns:minmax(220px,31%) 1fr;gap:22px}
+#drillLibrary input,#drillLibrary select,#drillLibrary button{min-width:0;font:inherit;font-size:14px;border-radius:9px;padding:11px;background:white;border:1px solid #cbded8;color:inherit}
+#drillLibrary nav{display:flex;flex-direction:column;overflow:auto;max-height:430px;gap:4px}
+#drillLibrary nav button{text-align:left;white-space:normal;border-color:transparent;flex-shrink:0}
+#drillLibrary button:hover,#drillLibrary nav button[aria-pressed=true]{background:#def2eb;color:#10594e}
+#drillLibrary nav button[aria-pressed=true]{box-shadow:inset 4px 0 #24796e;font-weight:800}
+#drillLibrary article{padding:6px 8px 12px;min-width:0}
+#drillLibrary h2{font-size:23px;margin:6px 0 14px;line-height:1.4}
+#drillLibrary h3,#drillLibrary strong{color:#226e63;font-size:14px;margin:12px 0 2px}
+#drillLibrary p{font-size:15px;line-height:1.8;margin:4px 0;color:#304d50}
+#drillLibrary article button{margin:14px 8px 0 0;white-space:normal}
+#drillLibrary article button:first-of-type{background:#18675e;color:white}
+@media(max-width:720px){#drillLibrary .pg{grid-template-columns:1fr;gap:12px;padding:12px}#drillLibrary nav{max-height:144px;border-bottom:1px solid #ccdeda}#drillLibrary .pf{grid-template-columns:1fr 1fr;padding:12px}#drillLibrary input{grid-column:1/-1}#drillLibrary summary{padding:14px 10px;font-size:16px}#drillLibrary small{font-size:12px}}
