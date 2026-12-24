@@ -1,16 +1,65 @@
+// A private, random login code identifies one isolated SQLite-backed object.
+// The credential is never stored in the database or in a URL.
+export class StudentHistory {
+ constructor(ctx){this.sql=ctx.storage.sql}
+ async fetch(req){
+  const {action,rows,cursor}=await req.json(),sql=this.sql;
+  const reply=(body,status=200)=>Response.json(body,{status});
+  if(action==='create'){
+   sql.exec('CREATE TABLE IF NOT EXISTS rounds (stamp INTEGER PRIMARY KEY, data TEXT NOT NULL)');
+   return reply({ok:true});
+  }
+  if(!sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='rounds'").toArray().length)return reply({error:'login'},401);
+  if(action==='save'||action==='import'){
+   if(!Array.isArray(rows)||!rows.length||rows.length>5)return reply({},400);
+   const safe=[];
+   for(const set of rows){
+    if(!Number.isSafeInteger(set?.date)||set.date<1||!['入門','標準','進階'].includes(set.skill)||!Array.isArray(set.rows)||set.rows.length!==10)return reply({},400);
+    if(!set.rows.every(r=>r&&Number.isFinite(r.ms)&&r.ms>=-1&&r.ms<=1600&&typeof r.won==='boolean'&&[null,'往身後','往邊線'].includes(r.dir)&&Number.isFinite(r.aiMs)))return reply({},400);
+    const data={date:set.date,skill:set.skill,rows:set.rows.map(({ms,dir,won,aiMs})=>({ms,dir,won,aiMs}))};
+    for(const k of ['plan','analysis'])if(typeof set[k]==='string')data[k]=set[k].slice(0,2000);
+    safe.push(data);
+   }
+   for(const data of safe){
+    const text=JSON.stringify(data);
+    if(action==='import')sql.exec('INSERT OR IGNORE INTO rounds VALUES(?,?)',data.date,text);
+    else sql.exec('INSERT INTO rounds VALUES(?,?) ON CONFLICT(stamp) DO UPDATE SET data=excluded.data',data.date,text);
+   }
+   return reply({ok:true});
+  }
+  const page=sql.exec('SELECT data FROM rounds WHERE stamp>? ORDER BY stamp LIMIT 101',Number.isSafeInteger(cursor)?cursor:0).toArray();
+  return reply({items:page.slice(0,100).map(r=>JSON.parse(r.data)),more:page.length>100});
+ }
+}
+async function students(request,env,input,headers){
+ const action=input.student;
+ const fail=status=>Response.json({error:true},{headers,status});
+ if(!['create','list','save','import'].includes(action))return fail(400);
+ if(!(await env.ACCOUNT_LIMIT.limit({key:request.headers.get('CF-Connecting-IP')||'shared'})).success)return fail(429);
+ const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+ const code=action==='create'?hex(crypto.getRandomValues(new Uint8Array(20))):request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{40})$/)?.[1];
+ if(!code)return fail(401);
+ const id=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code))));
+ const obj=env.STUDENTS.get(env.STUDENTS.idFromName(id));
+ const result=await obj.fetch('https://student.local/',{method:'POST',body:JSON.stringify({action,rows:input.rows,cursor:input.cursor})});
+ if(!result.ok)return fail(result.status);
+ return Response.json({...await result.json(),id:id.slice(0,16),...(action==='create'?{code}:{})},{headers});
+}
 const site='https://court-iq-ice.vercel.app';
 export default {
  async fetch(request,env){
   if(request.headers.get('Origin')!==site)return new Response(null,{status:403});
-  const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Cache-Control':'no-store'};
+  const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Cache-Control':'no-store'};
   const fail=status=>new Response(null,{headers,status});
   if(request.method==='OPTIONS')return fail(204);
   if(request.method!=='POST'||!request.headers.get('content-type')?.startsWith('application/json'))return fail(405);
   if(Number(request.headers.get('content-length'))>12000)return fail(413);
   try{
+   const input=await request.json();
+   if(input.student)return await students(request,env,input,headers);
    const {success}=await env.LIMIT.limit({key:request.headers.get('CF-Connecting-IP')||'shared'});
    if(!success)return fail(429);
-   const {question,scene,previous=''}=await request.json();
+   const {question,scene,previous=''}=input;
    if(typeof question!=='string'||!question.trim()||question.length>300||typeof scene!=='string'||scene.length>850||typeof previous!=='string'||previous.length>700)return fail(400);
    if(scene.startsWith('十球趨勢｜')){
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:520,temperature:.18,messages:[
