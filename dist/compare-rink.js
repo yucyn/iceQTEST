@@ -22,12 +22,15 @@ function mountComparison(log,read,pause,main){
  <button type="button" class="tenStart">連續 10 球挑戰</button>
  <div class="tenControls" hidden><button type="button" class="tenPause">暫停</button> <button type="button" class="tenEnd">結束本輪</button></div>
  <button type="button" class="duelStart">開始對戰</button> <small>看到綠色「落球」就點方向下桿。限時 1.6 秒。</small>
- <button type="button" class="lastTen" hidden>上次 10 球成績</button>
+ <button type="button" class="lastTen" hidden>歷次成績與趨勢</button>
  <div class="tenReport" hidden style="margin:12px 0;padding:12px;background:white;border-radius:12px;line-height:1.65;color:#163852">
+ <label>歷次成績 <select class="tenPick" style="display:block;width:100%;min-width:0;max-width:100%"></select></label>
  <strong>10 球成績</strong> <small class="tenTitle"></small>
  <div class="tenSummary" style="white-space:pre-line;font-weight:600"></div>
- <small>提前和超時算敗，平均反應與方向勝率只計落球後有效出手。成績只保留本機最近一輪。</small>
- <div class="saveWarning"></div><p class="tenTip"></p><p class="tenAnalysis" aria-live="polite"></p>
+ <small>提前和超時算敗，平均反應與方向勝率只計落球後有效出手。歷次成績保存在此瀏覽器。</small>
+ <div class="saveWarning"></div><p class="tenTip"></p><strong class="plotHeading"></strong><p class="tenDelta"></p>
+ <div class="tenPlots"></div><small>橫軸為同難度輪次。缺少有效出手時留空。可從上方選取更早的紀錄。</small>
+ <h4>AI 教練訓練計畫</h4><p class="tenAnalysis" style="white-space:pre-line" aria-live="polite"></p><button type="button" class="planTen">重新分析此輪</button>
  <details><summary>逐球紀錄</summary><div class="tenRows" style="white-space:pre-line;font-variant-numeric:tabular-nums"></div></details>
  </div>
  <div class="duelFeedback" hidden><p class="duelResult"></p><button type="button" class="duelReplay">重看這球</button> <button type="button" class="duelReview">請 AI 教練分析</button></div></div>
@@ -447,33 +450,109 @@ function mountComparison(log,read,pause,main){
   else if(Math.min(back.length,wing.length)<2)tip='兩個方向的樣本不足。下一輪各試五球，再比較勝率。';
   else if(slower>timed.length/2)tip='這輪超過半數有效出手比 AI 慢。先看好接應位置，落球時只做點按動作。';
   else if(wins(back)*wing.length!==wins(wing)*back.length)tip='本輪'+(wins(back)*wing.length<wins(wing)*back.length?'往身後':'往邊線')+'的勝率較低。先練這個方向五球，觀察隊友有沒有先到橘圈。';
-  return {text,tip};
+  const pct=g=>g.length?Math.round(wins(g)*100/g.length):null;
+  return {text,tip,metrics:[timed.length?parseInt(mean,10):null,pct(rows),pct(back),pct(wing),back.length,wing.length,early,late]};
  }
+ const prefix='courtIQ.faceoff.history.v2.';
+ const records=new Map(),pending=new Set();
+ let viewDate=0;
+ function remember(set){
+  if(!Number.isSafeInteger(set?.date)||!['入門','標準','進階'].includes(set.skill)||!Array.isArray(set.rows)||set.rows.length!==10)return;
+  if(set.rows.every(r=>r&&Number.isFinite(r.ms)&&r.ms>=-1&&r.ms<=1600&&typeof r.won==='boolean'&&[null,'往身後','往邊線'].includes(r.dir)))records.set(set.date,set);
+ }
+ function loadHistory(){
+  try{
+   for(let i=0;i<localStorage.length;i++){
+    const id=localStorage.key(i);
+    if(id?.startsWith(prefix)||id===key){
+     try{const set=JSON.parse(localStorage.getItem(id));if(!records.has(set.date)||id!==key&&!pending.has(set.date))remember(set)}catch{}
+    }
+   }
+  }catch{}
+  const old=Array.from(records.values());
+  for(const set of old)try{if(!localStorage.getItem(prefix+set.date))localStorage.setItem(prefix+set.date,JSON.stringify(set))}catch{}
+  find('.lastTen').hidden=!records.size;
+ }
+ const historyList=()=>Array.from(records.values()).sort((a,b)=>a.date-b.date);
  function saveTen(set){
-  try{localStorage.setItem(key,JSON.stringify(set));find('.lastTen').hidden=false}
-  catch{find('.saveWarning').textContent='此瀏覽器無法儲存，本輪成績只在本頁顯示。'}
+  remember(set);find('.lastTen').hidden=false;
+  try{localStorage.setItem(prefix+set.date,JSON.stringify(set))}
+  catch{find('.saveWarning').textContent='本機儲存空間不足或無法寫入，新紀錄暫存於本頁。'}
  }
+ function trendData(set){
+  return historyList().filter(r=>r.skill===set.skill&&r.date<=set.date).map(r=>stats(r.rows).metrics);
+ }
+ function changeText(list){
+  if(list.length===1)return '這是此難度第一輪，完成下一輪後即可比較。';
+  const a=list.at(-2),b=list.at(-1);
+  const delta=(i,title)=>{
+   if(a[i]==null||b[i]==null)return title+'無法比較';
+   const d=b[i]-a[i];
+   return title+(!d?'持平':(i===0?(d<0?'快':'慢'):(d>0?'升':'降'))+Math.abs(d)+(i?' 個百分點':' 毫秒'));
+  };
+  return '比同難度上一輪　'+['反應','勝率','往身後','往邊線'].map((v,i)=>delta(i,v)).join(' · ');
+ }
+ function showHistory(set){
+  viewDate=set.date;
+  const history=historyList(),picker=find('.tenPick'),all=trendData(set),data=all.slice(-8);
+  picker.replaceChildren(...history.reverse().map(r=>new Option(r.skill+' '+new Date(r.date).toLocaleString('zh-TW'),String(r.date))));
+  picker.value=String(set.date);
+  find('.tenDelta').textContent=changeText(all);
+  find('.plotHeading').textContent=set.skill+' · 第 '+(all.length-data.length+1)+' 至 '+all.length+' 輪';
+  const plots=find('.tenPlots');plots.replaceChildren();
+  const colors=['#006e82','#075bc0','#00755d','#ae4600'];
+  for(const [title,cols] of [['平均反應時間（毫秒，越低越快）',[0]],['爭球勝率（%）',[1]],['撥球成功率（%）',[2,3]]]){
+   const section=document.createElement('section');
+   const scale=cols[0]===0?Math.max(100,Math.ceil(Math.max(...data.map(r=>r[0]||0))/100)*100):100;
+   const x=i=>data.length===1?158:42+i*230/(data.length-1);
+   const y=v=>89-76*v/scale;
+   let graph='',legend='';
+   for(const v of [0,scale/2,scale])graph+='<path d="M38 '+y(v)+' H278" stroke="#dae5eb"/><text x="34" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>';
+   data.forEach((_,j)=>graph+='<text x="'+x(j)+'" y="109" text-anchor="middle">'+(all.length-data.length+j+1)+'</text>');
+   for(const col of cols){
+    const c=colors[col],last=data.at(-1)[col];
+    legend+='<span style="color:'+c+'">'+['平均','勝率','● 身後','◆ 邊線'][col]+' '+(last==null?'—':last+(col?'%':' ms'))+'</span>　';
+    data.forEach((r,i)=>{
+     const v=r[col];if(v==null)return;
+     const px=x(i),py=y(v);
+     if(i&&data[i-1][col]!=null)graph+='<line x1="'+x(i-1)+'" y1="'+y(data[i-1][col])+'" x2="'+px+'" y2="'+py+'" stroke="'+c+'" stroke-width="2.5" '+(col===3?'stroke-dasharray="5 4"':'')+'/>';
+     graph+=col===3?'<path d="M'+px+' '+(py-5)+'l5 5 -5 5 -5 -5Z" fill="white" stroke="'+c+'" stroke-width="2"/>':'<circle cx="'+px+'" cy="'+py+'" r="4" fill="'+c+'"/>';
+    });
+   }
+   section.innerHTML='<b>'+title+'</b><br>'+legend+'<svg style="cursor:default" viewBox="0 0 288 118" role="img" aria-label="'+title+' '+data.map(r=>cols.map(i=>r[i]??"缺值").join("/")).join("、")+'" font-size="12" fill="#486177">'+graph+'</svg>';
+   plots.append(section);
+  }
+  find('.planTen').disabled=pending.has(set.date);
+ }
+ find('.tenPick').onchange=e=>showReport(records.get(Number(e.target.value)));
+ find('.planTen').onclick=()=>analyze(records.get(viewDate));
  function showReport(set){
+  showHistory(set);
   const {text,tip}=stats(set.rows);
   report.hidden=false;
   find('.tenTitle').textContent=set.skill+' · '+new Date(set.date).toLocaleString('zh-TW');
   find('.tenSummary').textContent=text;
   find('.tenTip').textContent=tip;
-  find('.tenAnalysis').textContent=set.analysis||'';
+  find('.tenAnalysis').textContent=pending.has(set.date)?'分析中…':set.plan||set.analysis||'點選重新分析取得訓練計畫。';
   find('.tenRows').textContent=set.rows.map((r,i)=>(i+1)+'　'+(r.dir||'未下桿')+'　'+(!r.dir?'超時':r.ms<0?'提前':r.ms+' ms')+'　'+(r.won?'勝':'敗')).join('\n');
  }
  async function analyze(set){
+  if(!set||pending.has(set.date))return;
+  pending.add(set.date);find('.planTen').disabled=true;
+  find('.tenAnalysis').textContent='AI 教練分析中…';
+  const all=trendData(set);
+  const context='同難度累積 '+all.length+' 輪。'+changeText(all)+'。最近最多八輪由舊到新，每列為平均毫秒、勝率%、身後%、邊線%、身後次數、邊線次數、提前、超時。缺值不代表零。'+JSON.stringify(all.slice(-8));
   const {text,tip}=stats(set.rows);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),22000);
   try{
-   const res=await log.requestCoach({credentials:'omit',method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({question:'請根據這輪反應和兩個方向的表現，給我一個具體的冰球爭球改善練習。',scene:'十球挑戰｜'+set.skill+'\n'+text+'\n本機觀察：'+tip})});
+   const res=await log.requestCoach({credentials:'omit',method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({question:'請根據這輪反應和兩個方向的表現，給我一個具體的冰球爭球改善練習。',scene:'十球趨勢｜'+set.skill+'\n'+context+'\n'+text+'\n本機觀察：'+tip})});
    if(!res.ok)throw Error();
    const {answer}=await res.json();if(!answer)throw Error();
-   set.analysis='AI 教練｜'+answer;
-   if(series===set)saveTen(set);
-  }catch{set.analysis='AI 教練目前無法連線，先參考上方的本機建議。'}
-  finally{clearTimeout(timer)}
-  if(series===set)find('.tenAnalysis').textContent=set.analysis;
+   set.plan='AI 教練｜'+answer;
+   saveTen(set);
+  }catch{if(viewDate===set.date)find('.tenAnalysis').textContent='暫時無法取得新計畫，可稍後重試。'+(set.plan||set.analysis||tip);return}
+  finally{clearTimeout(timer);pending.delete(set.date);if(viewDate===set.date)find('.planTen').disabled=false}
+  if(viewDate===set.date)find('.tenAnalysis').textContent=set.plan;
  }
  function pauseTen(){
   clearTimeout(nextBall);nextBall=0;
@@ -525,9 +604,11 @@ function mountComparison(log,read,pause,main){
  };
  find('.tenEnd').onclick=()=>{leaveTen();showDuel()};
  find('.lastTen').onclick=()=>{
-  try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.rows?.length===10)showReport(saved)}catch{}
+  loadHistory();
+  const last=historyList().at(-1);
+  if(last){showReport(last);report.scrollIntoView({block:'start'})}
  };
- try{find('.lastTen').hidden=!localStorage.getItem(key)}catch{}
+ loadHistory();
  function lockRound(active){
   for(const b of pads)b.disabled=!active;
   find('.duelLevel').disabled=!!(active||activeTen());find('.tenStart').disabled=active;find('.lastTen').disabled=!!(active||activeTen());
