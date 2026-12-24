@@ -108,4 +108,19 @@ for(const reverse of [false,true]){
   assert.equal(r.path.length,r.scramble.spots.length);
   assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
  }
+
+ for(const size of ['二打一','三打二'])for(const zone of ['沿邊傳球','繞球門後方','弱側接應','門前掩護'])for(const mark of ['封傳球線','逼持球者']){
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'敏捷',rebound:'往下側',outlet:'沿邊',drill:{size,mark,play:'等接應',chase:'全速回追',zone}});
+  assert.equal(r.breakout.zone,zone);
+  assert.equal(r.path.length,r.scramble.spots.length);
+  assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
+  assert.ok(r.events.some(e=>e.kind==='shift'));
+  assert.ok(r.events.some(e=>e.kind==='finish'));
+  if(zone==='門前掩護')assert.ok(r.breakout.screen);
+  if(zone==='繞球門後方'){
+   const path=r.path.slice(r.breakout.set,r.breakout.cross.first+1).map(([x,y])=>[reverse?x:600-x,y]);
+   assert.ok(path.some(([x,y])=>x>570&&Math.abs(y-170)<20));
+   assert.ok(path.every(([x,y])=>x<549||x>570||Math.abs(y-170)>27));
+  }
+ }
 }
