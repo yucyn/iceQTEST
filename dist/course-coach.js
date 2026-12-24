@@ -45,14 +45,28 @@ export function mountCoach(state,pause){
  const find=q=>panel.querySelector(q);
  const ask=find('textarea'),log=find('div'),local=find('input'),send=find('[type=submit]');
  const recommend=mountQuickQuestions(find('form'),pause);
+
+ const map=mountCoachMap(document.getElementById('rink'),log,()=>{
+  const l=LESSON;
+  const players=[...ROLE_IDS,...Object.keys(l.opponents)].map(id=>{
+   const opp=id.startsWith('O'),role=opp?({OL:'LW',OR:'RW',ODL:'LD',ODR:'RD'}[id]||id.slice(1)):id;
+   const name=l.roles[role]?.name||role;
+   const prefix='(?:對方|對手|敵方|對面)(?:的)?';
+   const pattern='(?:'+name+'|(?<![A-Z])'+role+'(?![A-Z]))';
+   return {id,opp,label:(opp?'對方':'')+name,match:new RegExp(opp?prefix+pattern+'|(?<![A-Z])'+id+'(?![A-Z])':'(?<!'+prefix+')'+pattern),
+    at:t=>{const {x,y}=position(id,t);return [x,y]}};
+  });
+  return {w:1000,h:600,t:state.t,end:l.duration,key:[l.id,l.caseId,state.role,predicting(state)].join('/'),players,role:state.role,hideOpp:!state.opponents,blind:predicting(state),playing:state.playing};
+ });
  let lastTick='';
  let key='',previous='',active;
  function reset(){
-  recommend.clear();active?.abort();active=null;previous='';log.replaceChildren();ask.value='';send.disabled=false;
+  map.clear();recommend.clear();active?.abort();active=null;previous='';log.replaceChildren();ask.value='';send.disabled=false;
  }
  function sync(){
   const k=[LESSON.id,LESSON.caseId,state.role,predicting(state)].join('/');
   if(k!==key){reset();key=k}
+  map.sync();
   const tick=k+'|'+Math.floor(state.t*5)+'|'+getPhase(state.t).title;
   if(tick!==lastTick||!state.playing){lastTick=tick;recommend(suggestions(state))}
   const text=LESSON.number+' · '+state.role+' '+LESSON.roles[state.role].name+' · '+state.t.toFixed(1)+' 秒';
@@ -72,8 +86,8 @@ export function mountCoach(state,pause){
   const question=ask.value.trim();
   if(!question||send.disabled)return;
   const {label,scene,hint}=snapshot(state);
-  line(label,question);ask.value='';
-  if(local.checked){line('本機教材',hint);return}
+  map.clear();line(label,question);ask.value='';
+  if(local.checked){line('本機教材',hint);map.show(hint,question);return}
   const reply=line('AI 教練','正在看這一球…');
   const request=new AbortController();active=request;send.disabled=true;
   const timer=setTimeout(()=>request.abort(),23000);
@@ -84,11 +98,11 @@ export function mountCoach(state,pause){
    const {answer,followups}=await response.json();
    if(!answer)throw Error();
    if(active!==request)return;
-   reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);
+   reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);map.show(answer,question);
    previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
   }catch{
    if(active!==request)return;
-   recommend.clear();reply.firstChild.textContent='本機教材（AI 暫時無法使用）';reply.lastChild.textContent=hint;previous='';
+   recommend.clear();reply.firstChild.textContent='本機教材（AI 暫時無法使用）';reply.lastChild.textContent=hint;map.show(hint,question);previous='';
   }finally{
    clearTimeout(timer);
    if(active===request){active=null;send.disabled=false;log.scrollTop=log.scrollHeight}

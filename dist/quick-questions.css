@@ -3,3 +3,11 @@ fieldset.quickQuestions{border:0;padding:0;margin:12px 0;min-width:0;display:gri
 #courseCoach .quickQuestions button,#coach .quickQuestions button{background:white;color:#145850;font:600 14px/1.45 system-ui;text-align:left;white-space:normal;border:1px solid #aad2c8;border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 .quickQuestions button::before{content:'↗  ';color:#188475}
 .quickQuestions button:disabled{opacity:.5}
+.coachMap{padding:10px;margin:10px 0;background:#f4f7fa;border:1px solid #c9dadb;border-radius:14px;color:#143b3c}
+.coachMap[hidden],.coachMap [hidden]{display:none!important}
+.coachMap>div:first-child,.mapChips{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mapChips{justify-content:flex-start;margin:6px 0}
+#courseCoach .coachMap button,#coach .coachMap button{padding:6px 10px;min-height:36px;font-size:13px;background:white;border:1px solid #b8ccca;color:#154b4a;border-radius:10px}
+#courseCoach .coachMap button[aria-pressed=true],#coach .coachMap button[aria-pressed=true]{background:#145951;color:white}
+.mapView svg{display:block;width:100%;height:auto;pointer-events:none;max-height:300px;margin:6px 0}
+.mapView .token-label{text-anchor:middle;fill:white;font-weight:bold;dominant-baseline:central}

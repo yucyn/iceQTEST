@@ -78,13 +78,14 @@ function draw(){
   const pts=[0,1,2].filter(n=>n<t).map(n=>point(path,n)).concat([pos[i]]);
   out+='<polyline points="'+pts.join(' ')+'" stroke="'+(i===paths.length-1?'#151f27':i<(p===plays[0]?2:3)?'#488ed4':'#d47c72')+'" stroke-width="3" stroke-dasharray="6 5" fill="none"/>';
  });
+ out+='<g class="beginnerTokens">';
  pos.forEach(([x,y],i)=>{
   const blue=p===plays[0]?2:3;
   out+='<g transform="translate('+x+' '+y+')">'+(i===paths.length-1?
    '<circle r="'+(court?10:7)+'" fill="'+(court?'#f59522':'#111e27')+'" stroke="#16232a" stroke-width="2"/>':
    '<circle r="19" fill="'+(i<blue?'#1668ad':'#bd4245')+'" stroke="white" stroke-width="3"/><text y="7" text-anchor="middle" font-size="21" font-weight="bold" fill="white">'+(i<blue?'ABC'[i]:i-blue+1)+'</text>')+'</g>';
  });
- $('svg').innerHTML=out;
+ $('svg').innerHTML=out+'</g>';coachMap.sync();
  $('input').value=elapsed;
  $('#time').textContent=(elapsed/1000).toFixed(1)+' / 6 秒';
  $('#note').textContent=locked?'先選答案，再看動畫。':wrong?p.error:p.tips[Math.min(2,Math.floor(t))];
@@ -158,7 +159,7 @@ units.forEach((name,i)=>$('nav').append(button('0'+(i+1)+'　'+name,()=>lesson(i
 const coachForm=$('#coach'), ask=$('#ask'), log=$('#chat');
 let conversation=0, previous='';
 function clearCoach(){
- recommend.clear();conversation++;previous='';log.replaceChildren();ask.value='';
+ coachMap.clear();recommend.clear();conversation++;previous='';log.replaceChildren();ask.value='';
  $('#send').disabled=false;
 }
 $('#clear').onclick=clearCoach;
@@ -194,9 +195,9 @@ coachForm.onsubmit=async event=>{
  const label=(court?'籃球':'冰球')+' · '+(elapsed/1000).toFixed(1)+' 秒 · '+(locked?'預判':wrong?'錯誤示範':'正確示範');
  const scene=[p.title,label,positions.join(' '),locked?p.quiz[0]+' 未答':$('#note').textContent,
   locked?'':wrong?p.error:p.intro].join('｜');
- line(label,question);
+ coachMap.clear();line(label,question);
  if($('#localOnly').checked||!coachEndpoint){
-  line($('#localOnly').checked?'本機教材':'本機教材（AI 尚未連線）',fallback);
+  line($('#localOnly').checked?'本機教材':'本機教材（AI 尚未連線）',fallback);coachMap.show(fallback,question);
   ask.value='';previous='';log.scrollTop=log.scrollHeight;return;
  }
  const reply=line('AI 教練','正在看這一球…');
@@ -211,18 +212,28 @@ coachForm.onsubmit=async event=>{
   if(id!==conversation)return;
   if(!answer)throw new Error();
   reply.firstChild.textContent='AI 教練 · Cloudflare';
-  reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);
+  reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);coachMap.show(answer,question);
   previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
  }catch(e){
   if(id!==conversation)return;
   recommend.clear();reply.firstChild.textContent='本機教材提示（AI 暫時無法使用）';
-  reply.lastChild.textContent=fallback;
+  reply.lastChild.textContent=fallback;coachMap.show(fallback,question);
   previous='';
  }finally{
   if(id===conversation){$('#send').disabled=false;log.scrollTop=log.scrollHeight}
  }
 };
 
+
+const coachMap=mountCoachMap($('svg'),log,()=>{
+ const p=play(),blue=p===plays[0]?2:3;
+ const players=p.paths.slice(0,-1).map((path,i)=>{
+  const opp=i>=blue,id=opp?String(i-blue+1):'ABC'[i];
+  return {id,opp,label:opp?'紅 '+id+' 號':'藍 '+id,match:new RegExp(opp?'(?:紅隊|紅)? *'+id+' *號|紅隊 *'+id:'(?<![A-Za-z])'+id+'(?![A-Za-z])'),
+   at:t=>point(wrong&&p.bad[i]||path,t/2)};
+ });
+ return {w:600,h:340,t:elapsed/1000,end:6,key:[unit,round,wrong,court,locked].join('/'),players,role:'A',blind:locked,playing:!!frame};
+});
 const recommend=mountQuickQuestions(coachForm,pause);
 lesson(0);
 
