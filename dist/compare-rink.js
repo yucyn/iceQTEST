@@ -30,7 +30,7 @@ function mountComparison(log,read,pause,main){
  <small>提前和超時算敗，平均反應與方向勝率只計落球後有效出手。歷次成績保存在此瀏覽器。</small>
  <div class="saveWarning"></div><p class="tenTip"></p><strong class="plotHeading"></strong><p class="tenDelta"></p>
  <div class="tenPlots"></div><small>橫軸為同難度輪次。缺少有效出手時留空。可從上方選取更早的紀錄。</small>
- <h4>AI 教練訓練計畫</h4><p class="tenAnalysis" style="white-space:pre-line" aria-live="polite"></p><button type="button" class="planTen">重新分析此輪</button>
+ <h4>AI 教練訓練計畫</h4><p class="tenAnalysis" style="white-space:pre-line" aria-live="polite"></p><div class="tenSchedule" style="white-space:pre-line;margin-bottom:10px"></div><button type="button" class="planTen">重新分析此輪</button>
  <details><summary>逐球紀錄</summary><div class="tenRows" style="white-space:pre-line;font-variant-numeric:tabular-nums"></div></details>
  </div>
  <div class="duelFeedback" hidden><p class="duelResult"></p><button type="button" class="duelReplay">重看這球</button> <button type="button" class="duelReview">請 AI 教練分析</button></div></div>
@@ -532,9 +532,17 @@ function mountComparison(log,read,pause,main){
   report.hidden=false;
   find('.tenTitle').textContent=set.skill+' · '+new Date(set.date).toLocaleString('zh-TW');
   find('.tenSummary').textContent=text;
-  find('.tenTip').textContent=tip;
+  find('.tenTip').textContent=tip;find('.tenSchedule').textContent=training(trendData(set));
   find('.tenAnalysis').textContent=pending.has(set.date)?'分析中…':set.plan||set.analysis||'點選重新分析取得訓練計畫。';
   find('.tenRows').textContent=set.rows.map((r,i)=>(i+1)+'　'+(r.dir||'未下桿')+'　'+(!r.dir?'超時':r.ms<0?'提前':r.ms+' ms')+'　'+(r.won?'勝':'敗')).join('\n');
+ }
+ function training(all){
+  const [ms,win,back,wing,b,w,early,late]=all.at(-1);
+  if(early+late>=3||ms==null)return '第 1 輪｜先往身後 5 球，再往邊線 5 球。每球先選方向，等綠色才點。目標至少 8 球有效。\n第 2 輪｜兩個方向交替 10 球，目標提前與超時合計不超過 1 球。';
+  if(Math.min(b,w)<2)return '第 1 輪｜往身後、往邊線各 5 球，兩側各完成至少 4 次有效下桿。\n第 2 輪｜交替方向 10 球，比較兩側各 5 球的勝率，先找出需要加練的一側。';
+  const side=back<wing?'往身後':'往邊線',other=back<wing?'往邊線':'往身後';
+  if(back!==wing)return '第 1 輪｜'+side+'練 6 球，'+other+'練 4 球。重看橘圈，目標是較弱方向至少贏 '+Math.min(6,Math.floor(Math.min(back,wing)*.06)+1)+' 球。\n第 2 輪｜交替方向 10 球，兩側各 5 球，目標合計拿下 '+Math.min(10,win/10+1)+' 球。';
+  return '第 1 輪｜兩側各 5 球，等綠色才下桿，目標平均反應不超過 '+ms+' 毫秒。\n第 2 輪｜交替方向 10 球，目標至少取得 '+Math.min(10,win/10+1)+' 次球權。';
  }
  async function analyze(set){
   if(!set||pending.has(set.date))return;

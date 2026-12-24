@@ -14,7 +14,7 @@ export default {
    if(typeof question!=='string'||!question.trim()||question.length>300||typeof scene!=='string'||scene.length>850||typeof previous!=='string'||previous.length>700)return fail(400);
    if(scene.startsWith('十球趨勢｜')){
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:520,temperature:.18,messages:[
-     {role:'system',content:'你是台灣冰球爭球教練。只依同難度資料，繁體中文回答，最多180字。第一段只分析本輪相對前輪的反應、勝率與方向，依已算好的變化，不重算。毫秒下降是變快。僅一輪時說是基準，不能說進退。方向有效次數少於兩球不判優劣，缺值不當零。不猜因果。第二段列出下兩輪各10球的具體個人練習與一個可量化目標，練習只可用等綠色落球、按身後或邊線、觀察橘圈和隊友，不編造功能。不要表格。'},
+     {role:'system',content:'你是台灣冰球爭球教練。只依同難度資料，繁體中文回答，最多180字。第一段只分析本輪相對前輪的反應、勝率與方向，依已算好的變化，不重算。毫秒下降是變快。僅一輪時說是基準，不能說進退。方向有效次數少於兩球不判優劣，缺值不當零。不猜因果。第二段依趨勢選一項個人練習重點，具體解釋如何等綠色落球、按身後或邊線、觀察橘圈和隊友。畫面另有完整兩輪球數安排，不要另訂球數及目標。不要表格。'},
      {role:'user',content:scene}
     ]});
     const answer=result.response?.trim();
