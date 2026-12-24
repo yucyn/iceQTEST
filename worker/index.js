@@ -39,6 +39,8 @@ export default {
     const invented=(answer.match(/(?:左後衛|右後衛|中鋒|左翼|右翼|藍 *[ABC]|紅 *[123])/g)||[]).some(role=>!log.replaceAll(' ','').includes(role.replaceAll(' ','')));
     if(settled){
      if(!answer||invented||/進球|被截|失球|得分/.test(answer))answer='重播時先盯著補位的人。看他往球滑的那一刻，哪位隊友身旁多了空間？再看接球後，對手的球桿還能不能擋到射門。';
+     if(log.includes('封堵射門')&&!/封堵|擋住/.test(answer))answer='接球有空間，射門線卻被補位的球員擋住了。重播時看他何時滑到球和球門之間。下次接球後先橫移一步，如果對手還跟著，就把球傳回空出的那一側。';
+     if(log.includes('補位攔截'))answer='防守者先滑進傳球路線。下次先沿邊護球，等接應者換個角度，能看見他的球桿再傳。';
      lines.splice(0,lines.length,'誰的走位把防守拉開了？','防守補位時要傳給誰？','射門線被擋住怎麼辦？');
     }else if(odd){
      if(!answer||invented||/進球|撲救|攔截|封堵|得分|射入/.test(answer))answer='防守者往你靠，先看另一側隊友的球桿能不能接球。守方擋著橫傳路線，自己前方又空，就直接射。兩條路都被擋住，先往外滑等隊友跟上，別停在原地。';
