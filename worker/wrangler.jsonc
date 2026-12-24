@@ -4,7 +4,6 @@
  "compatibility_date":"2025-09-01",
  "workers_dev":true,
  "ai":{"binding":"AI"},
- "durable_objects":{"bindings":[{"name":"STUDENTS","class_name":"StudentHistory"}]},
  "migrations":[{"tag":"student-v1","new_sqlite_classes":["StudentHistory"]}],
- "ratelimits":[{"name":"ACCOUNT_LIMIT","namespace_id":"60825","simple":{"limit":60,"period":60}},{"name":"LIMIT","namespace_id":"60824","simple":{"limit":8,"period":60}}]
+ "ratelimits":[{"name":"LIMIT","namespace_id":"60824","simple":{"limit":8,"period":60}}]
 }

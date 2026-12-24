@@ -3,23 +3,6 @@ function mountComparison(log,read,pause,main){
  root.className='compareRink';
  log.after(root);
  root.innerHTML=`<button type="button" class="tryRoute">如果這樣走會怎樣？　試畫走位</button>
- <details class="studentPanel" style="margin:10px 0;padding:12px;border-radius:12px;background:#eff7fc;color:#163852;overflow-wrap:anywhere">
- <summary style="cursor:pointer;font-weight:bold">學員登入與雲端同步</summary>
- <div class="guestBox">
- <p>用私人登入碼跨裝置同步 10 球成績與訓練計畫。沒有帳號也能在本機練習。</p>
- <label>私人登入碼<input class="studentCode" type="password" autocomplete="off" spellcheck="false" maxlength="64" style="box-sizing:border-box;width:100%;padding:10px;font-size:16px" placeholder="貼上另一台裝置的登入碼"></label>
- <button type="button" class="studentLogin">登入</button> <button type="button" class="studentJoin">建立學員帳號</button>
- </div>
- <div class="memberBox" hidden>
- <strong class="studentID"></strong>
- <div class="codeBox" hidden><p>請保存到密碼管理員。知道此碼即可讀寫成績，請勿分享。遺失後無法找回。</p>
- <code class="newCode" style="word-break:break-all;user-select:all"></code><br>
- <button type="button" class="copyCode">複製登入碼</button> <button type="button" class="hideCode">已保存，隱藏</button></div>
- <div><button type="button" class="syncNow">立即同步</button> <button type="button" class="revealCode">查看登入碼</button> <button type="button" class="studentLogout">登出</button></div>
- <details class="importBox"><summary>匯入本機訪客成績</summary><p class="importInfo"></p><button type="button" class="importTen">確認匯入此帳號</button></details>
- <small>重新整理或關閉頁面後需重新登入。共用裝置請先登出。</small>
- </div>
- <button type="button" class="studentHistory">查看歷次成績與趨勢</button><div class="syncMsg" role="status" style="margin-top:8px"></div></details>
  <div class="compareBody" hidden>
  <div class="compareRow"><strong>走位對照</strong><button type="button" class="dismiss">關閉</button></div>
  <div class="compareRow"><button type="button" class="chain" aria-pressed="true">連鎖反應</button><button type="button" class="solo" aria-pressed="false">只改一人</button></div>
@@ -44,7 +27,7 @@ function mountComparison(log,read,pause,main){
  <label>歷次成績 <select class="tenPick" style="display:block;width:100%;min-width:0;max-width:100%"></select></label>
  <strong>10 球成績</strong> <small class="tenTitle"></small>
  <div class="tenSummary" style="white-space:pre-line;font-weight:600"></div>
- <small>提前和超時算敗，平均反應與方向勝率只計落球後有效出手。訪客成績保存在本機，登入後的新成績同步至學員帳號。</small>
+ <small>提前和超時算敗，平均反應與方向勝率只計落球後有效出手。歷次成績保存在此瀏覽器。</small>
  <div class="saveWarning"></div><p class="tenTip"></p><strong class="plotHeading"></strong><p class="tenDelta"></p>
  <div class="tenPlots"></div><small>橫軸為同難度輪次。缺少有效出手時留空。可從上方選取更早的紀錄。</small>
  <h4>AI 教練訓練計畫</h4><p class="tenAnalysis" style="white-space:pre-line" aria-live="polite"></p><div class="tenSchedule" style="white-space:pre-line;margin-bottom:10px"></div><button type="button" class="planTen">重新分析此輪</button>
@@ -473,135 +456,11 @@ function mountComparison(log,read,pause,main){
  const prefix='courtIQ.faceoff.history.v2.';
  const records=new Map(),pending=new Set();
  let viewDate=0;
- let learner=null,cloudBusy=false,guestRows=[],epoch=0;
- const cloudPanel=find('.studentPanel'),status=find('.syncMsg'),secret=find('.studentCode');
- const cloudButtons=()=>cloudPanel.querySelectorAll('button');
- const failCloud=err=>{status.textContent=err.message==='401'?'登入碼不正確，請重新輸入。':err.message==='429'?'同步次數較多，請稍等一分鐘後再試。':'雲端連線失敗。'+(learner?'未同步紀錄會留在本機等待重試。':'請稍後重試。');cloudPanel.open=true};
- async function cloud(action,account,body={}){
-  const headers={'Content-Type':'application/json'};
-  if(account)headers.Authorization='Bearer '+account.code;
-  const response=await log.requestCoach({method:'POST',headers,credentials:'omit',signal:AbortSignal.timeout(18000),body:JSON.stringify({student:action,...body})});
-  if(!response.ok)throw Error(String(response.status));
-  return response.json();
- }
- function switchHistory(){
-  series=null;progressLine.hidden=true;find('.duelFeedback').hidden=true;
-  epoch++;records.clear();pending.clear();viewDate=0;report.hidden=true;
-  find('.tenPick').replaceChildren();find('.tenPlots').replaceChildren();
-  for(const label of ['tenAnalysis','tenSummary','tenRows','tenTip','tenSchedule','tenDelta','tenTitle','plotHeading','saveWarning'])find('.'+label).textContent='';
-  find('.guestBox').hidden=!!learner;find('.memberBox').hidden=!learner;
-  find('.studentID').textContent=learner?'學員 '+learner.id.slice(0,8):'';
-  cloudPanel.querySelector('summary').textContent=learner?'雲端同步 · '+learner.id.slice(0,8):'學員登入與雲端同步';
-  find('.lastTen').hidden=true;find('.codeBox').hidden=true;find('.newCode').textContent='';secret.value='';
-  if(!learner)loadHistory();
- }
- async function exclusive(task){
-  if(cloudBusy)return;
-  if(activeTen()||round){status.textContent='請先完成或結束目前挑戰。';return}
-  cloudBusy=true;
-  for(const b of cloudButtons())b.disabled=true;
-  find('.tenStart').disabled=true;find('.duelStart').disabled=true;
-  try{await task()}catch(err){failCloud(err)}
-  finally{cloudBusy=false;for(const b of cloudButtons())b.disabled=false;lockRound(false)}
- }
- function reveal(){
-  find('.newCode').textContent=learner.code.match(/.{5}/g).join('-');
-  find('.codeBox').hidden=false;
- }
- find('.hideCode').onclick=()=>{find('.newCode').textContent='';find('.codeBox').hidden=true};
- find('.revealCode').onclick=reveal;
- find('.copyCode').onclick=async()=>{
-  try{await navigator.clipboard.writeText(find('.newCode').textContent);status.textContent='已複製，請妥善保存。'}
-  catch{status.textContent='請長按上方登入碼複製。'}
- };
- function readQueue(user){
-  try{
-   for(let i=0;i<localStorage.length;i++){
-    const k=localStorage.key(i);
-    if(k?.startsWith(user.prefix)){
-     const set=JSON.parse(localStorage.getItem(k));if(set?.rows?.length===10&&!user.outbox.has(set.date))user.outbox.set(set.date,set);
-    }
-   }
-  }catch{}
- }
- function upload(user){
-  if(user.sending)return user.sending;
-  user.sending=(async()=>{
-   while(user.outbox.size){
-    const batch=Array.from(user.outbox.values()).slice(0,3);
-    await cloud('save',user,{rows:batch});
-    for(const set of batch)if(user.outbox.get(set.date)===set){
-     user.outbox.delete(set.date);
-     try{localStorage.removeItem(user.prefix+set.date)}catch{}
-    }
-   }
-   if(learner===user)status.textContent='已同步 '+records.size+' 輪 · '+new Date().toLocaleTimeString('zh-TW');
-  })().finally(()=>{user.sending=null});
-  return user.sending;
- }
- function enqueue(set,user){
-  const copy=JSON.parse(JSON.stringify(set));
-  user.outbox.set(set.date,copy);
-  try{localStorage.setItem(user.prefix+set.date,JSON.stringify(copy))}catch{find('.saveWarning').textContent='本機無法暫存，請等同步完成再離開。'}
-  status.textContent='正在儲存至雲端…';
-  upload(user).catch(e=>{if(learner===user)failCloud(e)});
- }
- async function download(user){
-  let cursor=0;
-  do{
-   const page=await cloud('list',user,{cursor});
-   for(const item of page.items)if(!user.outbox.has(item.date)&&!pending.has(item.date))remember(item);
-   if(!page.more)break;
-   cursor=page.items.at(-1).date;
-  }while(true);
-  find('.lastTen').hidden=!records.size;
-  if(viewDate&&records.has(viewDate)&&!report.hidden)showReport(records.get(viewDate));
-  status.textContent='已同步 '+records.size+' 輪 · '+new Date().toLocaleTimeString('zh-TW');
- }
- async function refresh(){
-  if(!learner)return;
-  status.textContent='正在同步…';readQueue(learner);
-  await upload(learner);await download(learner);
- }
- async function signIn(create){
-  const code=secret.value.replace(/[\s-]/g,'').toLowerCase();
-  if(!create&&!/^[0-9a-f]{40}$/.test(code))throw Error('401');
-  status.textContent='連線中…';
-  const result=await cloud(create?'create':'list',create?null:{code});
-  loadHistory();guestRows=historyList();
-  learner={code:result.code||code,id:result.id,prefix:'courtIQ.pending.'+result.id+'.',outbox:new Map()};
-  switchHistory();
-  find('.importBox').hidden=!guestRows.length;find('.importBox').open=false;
-  find('.importInfo').textContent='本機共有 '+guestRows.length+' 輪訪客紀錄。請確認都屬於你再匯入。本機原始紀錄會保留。';
-  if(create)reveal();
-  for(const item of result.items||[])remember(item);
-  readQueue(learner);for(const item of learner.outbox.values())remember(item);
-  find('.lastTen').hidden=!records.size;
-  if(result.more||learner.outbox.size)await refresh();
-  else status.textContent='已登入 · 雲端 '+records.size+' 輪';
- }
- find('.studentJoin').onclick=()=>exclusive(()=>signIn(true));
- find('.studentLogin').onclick=()=>exclusive(()=>signIn(false));
- secret.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();find('.studentLogin').click()}};
- find('.syncNow').onclick=()=>exclusive(refresh);
- find('.importTen').onclick=()=>exclusive(async()=>{
-  for(let i=0;i<guestRows.length;i+=3)await cloud('import',learner,{rows:guestRows.slice(i,i+3)});
-  await refresh();find('.importBox').open=false;
- });
- find('.studentLogout').onclick=()=>exclusive(async()=>{
-  if(!find('.codeBox').hidden&&!confirm('已保存私人登入碼嗎？登出後需要這組碼才能再登入。'))return;
-  const waiting=learner.outbox.size;
-  learner=null;guestRows=[];switchHistory();
-  status.textContent=waiting?'已登出。請在此裝置重新登入以補傳未同步紀錄。':'已登出，現在顯示本機訪客成績。';
- });
- window.addEventListener('online',()=>{if(learner&&learner.outbox.size)exclusive(refresh)});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&learner&&!activeTen()&&!round)exclusive(refresh)});
  function remember(set){
   if(!Number.isSafeInteger(set?.date)||!['入門','標準','進階'].includes(set.skill)||!Array.isArray(set.rows)||set.rows.length!==10)return;
   if(set.rows.every(r=>r&&Number.isFinite(r.ms)&&r.ms>=-1&&r.ms<=1600&&typeof r.won==='boolean'&&[null,'往身後','往邊線'].includes(r.dir)))records.set(set.date,set);
  }
  function loadHistory(){
-  if(learner)return;
   try{
    for(let i=0;i<localStorage.length;i++){
     const id=localStorage.key(i);
@@ -617,7 +476,6 @@ function mountComparison(log,read,pause,main){
  const historyList=()=>Array.from(records.values()).sort((a,b)=>a.date-b.date);
  function saveTen(set){
   remember(set);find('.lastTen').hidden=false;
-  if(learner){enqueue(set,learner);return}
   try{localStorage.setItem(prefix+set.date,JSON.stringify(set))}
   catch{find('.saveWarning').textContent='本機儲存空間不足或無法寫入，新紀錄暫存於本頁。'}
  }
@@ -688,7 +546,6 @@ function mountComparison(log,read,pause,main){
  }
  async function analyze(set){
   if(!set||pending.has(set.date))return;
-  const version=epoch;
   pending.add(set.date);find('.planTen').disabled=true;
   find('.tenAnalysis').textContent='AI 教練分析中…';
   const all=trendData(set);
@@ -699,11 +556,10 @@ function mountComparison(log,read,pause,main){
    const res=await log.requestCoach({credentials:'omit',method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({question:'請根據這輪反應和兩個方向的表現，給我一個具體的冰球爭球改善練習。',scene:'十球趨勢｜'+set.skill+'\n'+context+'\n'+text+'\n本機觀察：'+tip})});
    if(!res.ok)throw Error();
    const {answer}=await res.json();if(!answer)throw Error();
-   if(epoch!==version)return;
    set.plan='AI 教練｜'+answer;
    saveTen(set);
-  }catch{if(epoch===version&&viewDate===set.date)find('.tenAnalysis').textContent='暫時無法取得新計畫，可稍後重試。'+(set.plan||set.analysis||tip);return}
-  finally{clearTimeout(timer);if(epoch===version){pending.delete(set.date);if(viewDate===set.date)find('.planTen').disabled=false}}
+  }catch{if(viewDate===set.date)find('.tenAnalysis').textContent='暫時無法取得新計畫，可稍後重試。'+(set.plan||set.analysis||tip);return}
+  finally{clearTimeout(timer);pending.delete(set.date);if(viewDate===set.date)find('.planTen').disabled=false}
   if(viewDate===set.date)find('.tenAnalysis').textContent=set.plan;
  }
  function pauseTen(){
@@ -743,7 +599,7 @@ function mountComparison(log,read,pause,main){
   analyze(set);
  }
  find('.tenStart').onclick=()=>{
-  if(round||activeTen()||cloudBusy)return;
+  if(round||activeTen())return;
   series={skill:find('.duelLevel').value,rows:[]};paused=false;
   find('.tenStart').hidden=true;find('.duelStart').hidden=true;
   find('.tenControls').hidden=false;progressLine.hidden=false;
@@ -755,14 +611,6 @@ function mountComparison(log,read,pause,main){
   paused=false;find('.tenPause').textContent='暫停';playTen();
  };
  find('.tenEnd').onclick=()=>{leaveTen();showDuel()};
- find('.studentHistory').onclick=()=>{
-  if(activeTen()||round||cloudBusy)return;
-  loadHistory();
-  if(!records.size){status.textContent='還沒有成績，完成一輪 10 球挑戰就會出現在這裡。';return}
-  if(body.hidden)find('.tryRoute').click();
-  if(panel.hidden)find('.duelOpen').click();
-  find('.lastTen').click();
- };
  find('.lastTen').onclick=()=>{
   loadHistory();
   const last=historyList().at(-1);
@@ -796,7 +644,7 @@ function mountComparison(log,read,pause,main){
  };
  find('.duelClose').onclick=()=>{leaveTen();cancelRound();panel.hidden=true};
  find('.duelStart').onclick=()=>{
-  if(round||cloudBusy)return;
+  if(round)return;
   report.hidden=true;if(!activeTen())progressLine.hidden=true;
   showDuel();
   const skill=find('.duelLevel').value;
