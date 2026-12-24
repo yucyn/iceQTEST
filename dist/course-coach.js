@@ -56,7 +56,7 @@ export function mountCoach(state,pause){
    return {id,opp,label:(opp?'對方':'')+name,match:new RegExp(opp?prefix+pattern+'|(?<![A-Z])'+id+'(?![A-Z])':'(?<!'+prefix+')'+pattern),
     at:t=>{const {x,y}=position(id,t);return [x,y]}};
   });
-  return {w:1000,h:600,ball:t=>{const {x,y}=puck(t);return [x,y]},t:state.t,end:l.duration,key:[l.id,l.caseId,state.role,predicting(state)].join('/'),players,role:state.role,hideOpp:!state.opponents,blind:predicting(state),playing:state.playing};
+  return {w:1000,h:600,defend:()=>l.direction==='defend',ball:t=>{const {x,y}=puck(t);return [x,y]},t:state.t,end:l.duration,key:[l.id,l.caseId,state.role,predicting(state)].join('/'),players,role:state.role,hideOpp:!state.opponents,blind:predicting(state),playing:state.playing};
  },pause);
  let lastTick='';
  let key='',previous='',active;

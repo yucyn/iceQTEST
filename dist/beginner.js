@@ -234,7 +234,7 @@ const coachMap=mountCoachMap($('svg'),log,()=>{
   return {id,opp,label:opp?'紅 '+id+' 號':'藍 '+id,match:new RegExp(opp?'(?:紅隊|紅)? *'+id+' *號|紅隊 *'+id:'(?<![A-Za-z])'+id+'(?![A-Za-z])'),
    at:t=>point(wrong&&p.bad[i]||path,t/2)};
  });
- return {w:600,h:340,ball:t=>point(wrong&&p.bad[p.paths.length-1]||p.paths.at(-1),t/2),t:elapsed/1000,end:6,key:[unit,round,wrong,court,locked].join('/'),players,role:'A',blind:locked,playing:!!frame};
+ return {w:600,h:340,defend:t=>p===plays[2]||(p===plays[3]&&t>=2),ball:t=>point(wrong&&p.bad[p.paths.length-1]||p.paths.at(-1),t/2),t:elapsed/1000,end:6,key:[unit,round,wrong,court,locked].join('/'),players,role:'A',blind:locked,playing:!!frame};
 },pause);
 const recommend=mountQuickQuestions(coachForm,pause);
 lesson(0);

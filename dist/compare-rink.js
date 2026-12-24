@@ -5,17 +5,21 @@ function mountComparison(log,read,pause,main){
  root.innerHTML=`<button type="button" class="tryRoute">如果這樣走會怎樣？　試畫走位</button>
  <div class="compareBody" hidden>
  <div class="compareRow"><strong>走位對照</strong><button type="button" class="dismiss">關閉</button></div>
+ <div class="compareRow"><button type="button" class="chain" aria-pressed="true">連鎖反應</button><button type="button" class="solo" aria-pressed="false">只改一人</button></div>
  <div class="compareRow"><label>球員 <select aria-label="對照球員"></select></label><b class="clock"></b></div>
  <div class="compareRow"><b style="color:#005f68">━━ 原本走位</b><b style="color:#ae391d">┅┅ 假設走位</b></div>
  <svg viewBox="0 0 600 340" role="img" aria-label="點選冰場改變橘色路線的目的地"></svg>
  <div class="compareRow"><button type="button" class="replay">播放</button><button type="button" class="slow">慢放</button><button type="button" class="stay">留在原地</button></div>
- <p class="insight"></p><small>點冰場改終點。只改一名球員，其他人和球照原示範移動，不預測比賽結果。</small>
+ <small class="keyLegend">藍圈是隊友接應空間，紅圈是對手空檔。細線連到原站位。</small>
+ <button type="button" class="keyFrame">看關鍵畫面</button>
+ <p class="insight"></p><div class="reaction"></div><small>點冰場改終點。球沿用原路線，空檔以最近防守者的距離估算。這是教學假設，不預測傳球或進球。</small>
  <button type="button" class="sendRoute">問教練這條路線</button></div>`;
  const find=s=>root.querySelector(s),body=find('.compareBody'),svg=find('svg'),role=find('select'),go=find('.replay');
  const form=log.closest('form'),input=form.querySelector('textarea'),send=form.querySelector('[type=submit],#send');
  const overlay=document.createElementNS('http://www.w3.org/2000/svg','g');
  overlay.setAttribute('pointer-events','none');
  overlay.setAttribute('aria-hidden','true');
+ let simulation,chain=true;
  let savedView;
  let model,player,start,end,target,origin,kind,progress=0,speed=1,raf=0,last,manual=false,context='',result='';
  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -45,12 +49,25 @@ function mountComparison(log,read,pause,main){
    return '<g transform="translate('+x+' '+y+')"><circle r="'+r+'" fill="'+color+'" stroke="white" stroke-width="3"/><text fill="white" text-anchor="middle" font-size="17" font-weight="700" y="6">'+label+'</text></g>';
   }
   let out=base;
+  const frame=simulation.frame(progress);
+  for(const [event,color] of [[frame.space,'#0073d9'],[frame.danger,'#ca2745']]){
+   if(!event||event.p.opp&&model.hideOpp)continue;
+   out+='<circle cx="'+event.pt[0]+'" cy="'+event.pt[1]+'" r="39" fill="'+color+'" fill-opacity=".15" stroke="'+color+'" stroke-width="3"/>';
+  }
   for(const p of model.players){
    if(p===player||p.opp&&model.hideOpp)continue;
-   out+=token(at(p,time),p.id.replace(/^O/,''),p.opp?'#996375':'#567588');
+   const pos=frame.after[p.id],old=frame.before[p.id];
+   if(distance(pos,old)<9)continue;
+   const color=p.opp?'#b32446':'#1768bc';
+   out+='<circle cx="'+old[0]+'" cy="'+old[1]+'" r="12" fill="none" stroke="'+color+'" stroke-dasharray="4 3" stroke-width="2"/><polyline points="'+old+' '+pos+'" stroke="'+color+'" stroke-width="3"/>';
+  }
+  for(const p of model.players){
+   if(p===player||p.opp&&model.hideOpp)continue;
+   out+=token(frame.after[p.id],p.id.replace(/^O/,''),p.opp?'#a33254':'#326598');
   }
   const a=original(progress),b=alternate(progress);
-  out+=token(a,player.id,'#006974',20);
+  const overlap=model.players.some(p=>p!==player&&!(p.opp&&model.hideOpp)&&distance(frame.after[p.id],a)<34);
+  out+=overlap?'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="23" stroke="#006974" stroke-width="4" fill="none"/>':token(a,player.id,'#006974',20);
   out+=distance(a,b)<22?'<circle cx="'+b[0]+'" cy="'+b[1]+'" r="24" stroke="#c64c19" stroke-width="5" fill="none" stroke-dasharray="7 4"/>':token(b,player.id,'#c64c19',20);
   let [x,y]=ball(time);if(distance([x,y],a)<10){x+=19;y-=13}
   out+='<circle cx="'+x+'" cy="'+y+'" r="7" fill="#11212b" stroke="white" stroke-width="2"/>';
@@ -82,16 +99,19 @@ function mountComparison(log,read,pause,main){
   base='<rect x="4" y="4" width="592" height="332" rx="56" fill="#f5fbff" stroke="#9dbcc6" stroke-width="6"/><path d="M200 8V332M400 8V332" stroke="#bbd6e9" stroke-width="5"/><path d="M300 8V332" stroke="#edbdb8" stroke-width="3"/><circle cx="300" cy="170" r="48" fill="none" stroke="#aacbdc" stroke-width="3"/><path d="M51 143H30V197H51ZM549 143H570V197H549Z" fill="white" stroke="#bf534f" stroke-width="4"/>'+
    '<polyline points="'+path+'" stroke="#00717a" stroke-width="7" fill="none"/><polyline points="'+origin+' '+target+'" stroke="#d04a19" stroke-width="6" stroke-dasharray="12 7" fill="none"/>'+
    '<circle cx="'+target[0]+'" cy="'+target[1]+'" r="23" stroke="#d04a19" stroke-width="3" fill="none"/>';
+  simulation=simulateSupport({model,player,start,end,at,ball,original,alternate,enabled:chain});
   const finish=original(1),puck=ball(end);
   const near=distance(target,puck)-distance(finish,puck);
   const teammates=model.players.filter(p=>!p.opp&&p!==player);
-  const crowded=teammates.find(p=>distance(at(p,end),target)<54&&distance(at(p,end),finish)>65);
+  const crowded=teammates.find(p=>distance(simulation.frame(1).after[p.id],target)<54&&distance(at(p,end),finish)>65);
   const diff=distance(finish,target);
   const direction=Math.abs(target[0]-finish[0])>Math.abs(target[1]-finish[1])?(target[0]>finish[0]?'右':'左'):(target[1]>finish[1]?'下':'上');
   result=diff<16?'兩條路線的終點接近。試著改點另一個空檔。':
    '結束時比原本更靠畫面'+direction+'方，'+(near<-18?'離球更近。':near>18?'離球更遠。':'離球的距離差不多。')+
    (crowded?'也更靠近'+crowded.label+'，留意兩人是否擠在一起。':'');
   context=player.label+'從'+spot(origin)+'出發，原本到'+spot(finish)+'，假設改成'+kind+'（'+spot(target)+'）。'+result;
+  context+=(chain?'連鎖反應模擬。':'只改一人。')+simulation.explain;
+  find('.reaction').textContent=simulation.explain;
   find('.insight').textContent=player.label+' · '+kind+'。'+result;
   paint();if(auto)run();
  }
@@ -119,13 +139,23 @@ function mountComparison(log,read,pause,main){
  }
  function prepare(question){
   if(read().blind)return null;
-  if(!(model&&(manual||/這樣|這條|這個走法/.test(question)))&&!/如果|假如|假設|改走|改成|這樣走|換條路|試走/.test(question)){close();return null}
-  if(!model||(!manual&&!/這樣|這條/.test(question)))open(question);
+  const follow=model&&/空檔|風險|補位|連鎖|反應|隊友|對手|接應/.test(question)&&!/如果|改走|假設|假如/.test(question);
+  if(!(model&&(follow||manual||/這樣|這條|這個走法/.test(question)))&&!/如果|假如|假設|改走|改成|這樣走|換條路|試走/.test(question)){close();return null}
+  if(!model||(!follow&&!manual&&!/這樣|這條|這個走法/.test(question)))open(question);
   manual=false;
   const active=model,info=context;
-  return {scene:'走位對照 '+start.toFixed(1)+'至'+end.toFixed(1)+'秒。'+info+'其他人和球維持原路線。用白話比較利弊，說明可能風險，不斷言結果。',hint:info,
+  return {scene:'走位對照 '+start.toFixed(1)+'至'+end.toFixed(1)+'秒。'+info+'球依原路線移動。依上述模擬說明誰補位或跟防、可能出現的空檔和攻守風險，給一個建議。以假設語氣說明，沒有對手就不要假造。',hint:info,
    replay(){if(model===active&&context===info){progress=0;run()}}};
  }
+ function mode(value){
+  chain=value;manual=true;
+  find('.chain').setAttribute('aria-pressed',String(chain));
+  find('.solo').setAttribute('aria-pressed',String(!chain));
+  route(target,kind);
+ }
+ find('.chain').onclick=()=>mode(true);
+ find('.solo').onclick=()=>mode(false);
+ find('.keyFrame').onclick=()=>{stop();progress=simulation.key;paint();stop()};
  find('.tryRoute').onclick=()=>{open('');manual=true;body.scrollIntoView({block:'nearest'})};
  find('.dismiss').onclick=close;
  role.onchange=()=>{choose('');manual=true};
@@ -138,7 +168,7 @@ function mountComparison(log,read,pause,main){
  };
  find('.sendRoute').onclick=()=>{
   if(send.disabled)return;
-  manual=true;const draft=input.value;input.value='如果'+player.label+'這樣走會怎樣？';form.requestSubmit();input.value=draft;
+  manual=true;const draft=input.value;input.value='如果'+player.label+'這樣走，會出現哪些空檔和攻守風險？';form.requestSubmit();input.value=draft;
  };
  return {prepare,reset,sync};
 }

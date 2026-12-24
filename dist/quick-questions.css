@@ -20,3 +20,8 @@ fieldset.quickQuestions{border:0;padding:0;margin:12px 0;min-width:0;display:gri
 .compareRink svg{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
 .compareRink .insight{line-height:1.6;margin:6px 0}
 svg.comparing>:is(#players,#puck,#opponents,#trails,#connections,#future,.beginnerTokens,.coachOverlay){visibility:hidden}
+#courseCoach .compareRink button[aria-pressed=true],#coach .compareRink button[aria-pressed=true]{background:#154847;color:#fff}
+.compareRow .chain,.compareRow .solo{flex:1}
+.compareRink .reaction{line-height:1.65;border-left:3px solid #1b7567;padding:6px 9px;background:white;margin:6px 0}
+.compareRink .keyFrame{width:100%}
+.compareRink .reaction{white-space:pre-line}
