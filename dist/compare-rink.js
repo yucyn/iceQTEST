@@ -12,7 +12,14 @@ function mountComparison(log,read,pause,main){
  <div class="compareRow"><label>射門高度 <select class="loft"><option>貼冰</option><option>低球</option><option>半高球</option><option>高球</option></select></label><button type="button" class="switchHeight">比較高低球</button></div>
  <div class="compareRow"><label>反彈 <select class="bounce"><option>自動</option><option>往上側</option><option>正前方</option><option>往下側</option></select></label><button type="button" class="drill">練習補射</button></div>
  <small>自動模式下，手套和胸甲會收住球。指定方向只在撲救成功後生效。練習補射會改用正中低球。</small>
- <div class="compareRow"><label>守方得球後 <select class="outlet"><option value="自動">自動選線</option><option>沿邊</option><option>中路</option><option>解圍</option></select></label><button type="button" class="rushDrill">練習反攻</button><button type="button" class="battleDrill">練習門前混戰</button><button type="button" class="drawDrill">練習防守區爭球</button></div>
+ <div class="compareRow"><label>守方得球後 <select class="outlet"><option value="自動">自動選線</option><option>沿邊</option><option>中路</option><option>解圍</option></select></label><button type="button" class="rushDrill">練習反攻</button><button type="button" class="battleDrill">練習門前混戰</button><button type="button" class="drawDrill">練習防守區爭球</button><button type="button" class="duelOpen">挑戰 AI 中鋒</button></div>
+ <div class="duelPanel" hidden style="background:#eff7fc;padding:10px;border-radius:14px">
+ <div class="compareRow"><strong>你是攻方中鋒</strong><label>AI 難度 <select class="duelLevel"><option>入門</option><option selected>標準</option><option>進階</option></select></label><button type="button" class="duelClose">離開對戰</button></div>
+ <div class="duelIce"></div>
+ <div class="duelCue" role="status" style="padding:10px;text-align:center;color:white;font-weight:bold;border-radius:8px"></div>
+ <div style="display:flex;gap:8px;margin:10px 0"><button type="button" style="flex:1;min-height:60px;touch-action:manipulation" data-pull="往身後">往身後</button><button type="button" style="flex:1;min-height:60px;touch-action:manipulation" data-pull="往邊線">往邊線</button></div>
+ <button type="button" class="duelStart">開始對戰</button> <small>看到綠色「落球」就點方向下桿。限時 1.6 秒。</small>
+ <div class="duelFeedback" hidden><p class="duelResult"></p><button type="button" class="duelReplay">重看這球</button> <button type="button" class="duelReview">請 AI 教練分析</button></div></div>
  <details class="ability"><summary>球員能力與球速</summary>
  <div class="compareRow"><label>設定球員 <select class="who"></select></label><select aria-label="球員能力" class="skill"><option>均衡</option><option>入門</option><option>精準</option><option>重砲</option><option>防守型</option></select></div>
  <small>入門球速較慢、偏差較大。精準型降低偏差，重砲型加快球速但容易偏，防守型更容易搶斷和封堵。</small>
@@ -127,7 +134,7 @@ function mountComparison(log,read,pause,main){
  const ball=t=>at({at:model.ball},t);
  const spot=p=>rinkSpot(...p);
  function stop(){slowRace=false;slowShot=false;cancelAnimationFrame(raf);raf=0;go.textContent=progress>=1?'重播':'播放'}
- function close(){stop();
+ function close(){cancelRound();panel.hidden=true;stop();
   if(savedView&&main.getAttribute('viewBox')==='0 0 1000 600')main.setAttribute('viewBox',savedView);
   savedView=null;overlay.remove();main.classList.remove("comparing");body.hidden=true;model=null;manual=false}
  function sync(){
@@ -255,7 +262,7 @@ function mountComparison(log,read,pause,main){
    out=base.slice(0,base.indexOf('<polyline'))+out.slice(base.length);
   }
   for(const btn of root.querySelectorAll('[data-tick]'))btn.classList.toggle('reached',Number(btn.dataset.tick)<=i);
-  svg.innerHTML=out;
+  svg.innerHTML=out;if(!panel.hidden)mirror.innerHTML=out;
   if(model.w===1000&&main.getAttribute('viewBox')!=='0 0 1000 600'){
    savedView=main.getAttribute('viewBox');main.setAttribute('viewBox','0 0 1000 600');
   }
@@ -276,7 +283,7 @@ function mountComparison(log,read,pause,main){
   cancelAnimationFrame(raf);if(progress>=1)progress=0;last=performance.now();go.textContent='暫停';raf=requestAnimationFrame(tick);
  }
  function route(point,label,auto=true){
-  stop();progress=0;kind=label;
+  cancelRound();if(!playingDuel)panel.hidden=true;stop();progress=0;kind=label;
   target=point.map((v,i)=>Math.max(26,Math.min(i?314:574,v)));
   if(target[1]<45||target[1]>295)target[0]=Math.max(55,Math.min(545,target[0]));
   if(label==='留在原地')target=origin;
@@ -289,7 +296,7 @@ function mountComparison(log,read,pause,main){
    const [level,time,dir,react]=Array.from(row.querySelectorAll('select'),el=>el.value);
    return {level,time,dir,react};
   });
-  const drill=find('.numbers').value==='只練出區'?null:{attack,defense,draw:find('.drawPlay').value,dot:find('.drawDot').value,battle:find('.battleMode').value,tip:find('.tipMode').value,box:find('.boxMode').value,zone:find('.zone').value,chase:find('.chase').value,size:find('.numbers').value,mark:find('.mark').value,play:find('.finish').value};
+  const drill=find('.numbers').value==='只練出區'?null:{duel:playingDuel,attack,defense,draw:find('.drawPlay').value,dot:find('.drawDot').value,battle:find('.battleMode').value,tip:find('.tipMode').value,box:find('.boxMode').value,zone:find('.zone').value,chase:find('.chase').value,size:find('.numbers').value,mark:find('.mark').value,play:find('.finish').value};
   const config={skills,drill,outlet:find('.outlet').value,rebound:find('.bounce').value,loft:find('.loft').value,pace:find('.pace').value,keeper:find('.keeperLevel').value,frames:simulation.frames,players:model.players,start,end,initial:ball(start),reference:ball,action:find('.action').value,aim:find('.aim').value};
   currentConfig=config;baseline=simulatePossession({...config,branch:'before'});
   scenario=simulatePossession({...config,branch:'after'});
@@ -404,6 +411,85 @@ function mountComparison(log,read,pause,main){
  function replayEntry(){
   stop();progress=Math.max(0,(selected().breakout.entry-4)/ticks);slowRace=true;runAnimation();
  }
+ let round=null,playingDuel=false;
+ const panel=find('.duelPanel'),cue=find('.duelCue'),resultBox=find('.duelResult');
+ const pads=Array.from(panel.querySelectorAll('[data-pull]'));
+ const mirror=svg.cloneNode(false);
+ mirror.removeAttribute('id');mirror.style.cssText='width:100%;height:auto;display:block;pointer-events:none';
+ panel.querySelector('.duelIce').append(mirror);
+ function lockRound(active){
+  for(const b of pads)b.disabled=!active;
+  find('.duelLevel').disabled=active;
+  find('.duelStart').disabled=active;
+ }
+ function cancelRound(){
+  if(!round)return;
+  cancelAnimationFrame(round.frame);round=null;lockRound(false);
+  cue.textContent='已暫停，請重新開始';
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelRound()});
+ function showDuel(){
+  const d=selected()?.breakout?.draw;
+  if(!d)return;
+  stop();panel.hidden=false;
+  find('.duelFeedback').hidden=true;
+  progress=d.start/ticks;paint();
+  cue.textContent='等落球，再點方向';
+  cue.style.background='#143852';
+  panel.scrollIntoView({block:'center'});
+ }
+ find('.duelOpen').onclick=()=>{
+  find('.drawPlay').value='能力對決';find('.drawDrill').click();
+  showDuel();
+ };
+ find('.duelClose').onclick=()=>{cancelRound();panel.hidden=true};
+ find('.duelStart').onclick=()=>{
+  if(round)return;
+  showDuel();
+  const skill=find('.duelLevel').value;
+  const aiMs=Math.round(({入門:465,標準:315,進階:218}[skill])+Math.random()*90-45);
+  const state=round={due:performance.now()+1100+Math.random()*1900,aiMs,skill,dir:Math.random()<.5?'往身後':'往邊線'};
+  lockRound(true);
+  cue.textContent='準備…先別動';
+  const check=()=>{
+   if(round!==state)return;
+   const now=performance.now();
+   if(!state.drop&&now>=state.due){
+    state.drop=now;
+    cue.style.background='#06775e';cue.textContent='● 落球！點方向';
+    progress=selected().breakout.draw.drop/ticks;paint();
+   }
+   if(state.drop&&now-state.drop>=1600){strike(null);return}
+   state.frame=requestAnimationFrame(check);
+  };
+  state.frame=requestAnimationFrame(check);
+ };
+ function strike(dir){
+  if(!round)return;
+  const s=round;if(s.drop&&performance.now()-s.drop>=1600)dir=null;
+  const ms=!dir?1600:s.drop?Math.round(performance.now()-s.drop):-1;
+  cancelAnimationFrame(s.frame);round=null;lockRound(false);
+  const timing=!dir?'未下桿':ms<0?'提前下桿':'落球後 '+ms+' 毫秒';
+  const old=!watchNew;
+  playingDuel={dir,ms,aiMs:s.aiMs,skill:s.skill,aiDir:s.dir,timing};
+  manual=true;route(target,kind,false);playingDuel=false;
+  if(old&&baseline.breakout?.draw){watchNew=false;review()}
+  const draw=selected().breakout.draw;
+  panel.hidden=false;
+  cue.textContent=draw.atk?'我方取得球權':'AI 取得球權';
+  cue.style.background=draw.atk?'#06775e':'#854222';
+  resultBox.textContent=draw.feedback;
+  find('.duelFeedback').hidden=false;
+  find('.duelStart').textContent='再戰一球';
+  progress=draw.drop/ticks;slowRace=true;runAnimation();
+ }
+ for(const b of pads){
+  b.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.preventDefault();strike(b.dataset.pull)}};
+  b.onclick=()=>strike(b.dataset.pull);
+ }
+ find('.duelReview').onclick=()=>find('.drawAsk').click();
+ find('.duelReplay').onclick=()=>replayDraw();
+ lockRound(false);
  function replayDraw(){
   stop();progress=selected().breakout.draw.start/ticks;slowRace=true;runAnimation();
  }

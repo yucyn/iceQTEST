@@ -655,7 +655,15 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
        const touch=reach+({偏早:.19,準時:0,偏晚:.26}[c.time]);
        return {...c,p,level,touch,delay:({快:.04,一般:.21,慢:.51}[c.react])};
       };
+      const duel=drill.duel;
       const a=prepare(ac,drill.attack),d=prepare(dc,drill.defense);
+      if(duel){
+       a.dir=duel.dir||'往身後';d.dir=duel.aiDir;
+       a.touch=duel.ms<0||!duel.dir?1.6:duel.ms/1000;
+       d.touch=duel.aiMs/1000;
+       a.delay=d.delay=.21;
+       a.react=d.react='一般';
+      }
       const tied=Math.abs(a.touch-d.touch)<.001,first=a.touch<d.touch?a:d;
       const wing=tied?a.dir===d.dir&&a.dir==='往邊線':first.dir==='往邊線';
       const pull=tied?0:Math.min(22,10+Math.abs(a.touch-d.touch)*40)*(first===a?-1:1);
@@ -674,6 +682,13 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
       const overturned=!tied&&atk!==(first===a);
       const why=overturned?'先碰球的一方沒能控住球。':'';
       draw.cause=detail+'。'+(tied?'雙方下桿速度相同，改看接應位置。':a.time===d.time?'中鋒能力讓下桿速度有差距。':a.level===d.level?'下桿時機決定先後。':'能力和下桿時機一起影響先後。')+touch+'，球'+route+'。'+why+name(holder).replace(/^對方/,'')+(a.delay===d.delay?'到落點所需的滑行時間較短':(atk?a:d).delay<(atk?d:a).delay?'起步較快':'雖然起步較慢，但路線較短')+'，'+lead+'取得球權。';
+      if(duel){
+       const yourTurn=duel.dir?duel.timing+'，選'+duel.dir:'超時未下桿';
+       const firstTip=tied?'雙方同時碰到球。':first===a?'你先碰到球。':'AI 先碰到球。';
+       const tip=!duel.dir?'先選好方向，看到綠色就點。':duel.ms<0?'你提前動桿，這次判定錯過落球。下次等綠色訊號出現。':overturned?'先碰到球的一方沒先到落點。看橘圈，找離球近的隊友。':first===d&&!tied?'下次先看隊友站位，落球時直接點方向，縮短反應時間。':atk?'下桿時機抓得好。下一球換個方向，觀察哪位隊友先到。':'接應者離落點較遠，換另一個方向試試。';
+       draw.feedback='真人對戰：你'+yourTurn+'。AI（'+duel.skill+'）'+duel.aiMs+' 毫秒，選'+duel.aiDir+'。'+firstTip+name(holder)+'先到落點，'+(atk?'攻方取得球權。':'守方取得球權。')+tip;
+       draw.cause=draw.feedback;
+      }
       Object.assign(draw,{sticks:[[ac.id,a.touch],[dc.id,d.touch]].map(([id,t])=>({id,frame:draw.drop+ticks(t)})),atk,first:tied?null:first.p.id,holder:holder.id,overturned,dest,ta,td});
       wait(Math.min(a.touch,d.touch));
       draw.hit=at();
