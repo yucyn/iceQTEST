@@ -41,7 +41,7 @@ export default {
     if(net){
      const masked=log.includes('視線受阻'),tip=log.includes('桿面'),retry=log.includes('搶到反彈球');
      const advice=(masked?'門將較晚看清出手。':'門將能提前看清出手。')+(tip?'門前球員把桿面貼冰，小幅轉動就能改變球路，越靠近門將，留給他修正的時間越短。':'這球沒有用球桿改向。')+(retry?'防守者追球讓出內側，進攻者才有補射機會。':log.includes('先控制反彈球')?'守方先守住內側，所以先拿到反彈球。':'球已進門，沒有反彈球可搶。');
-     if(invented||!answer||/進球|得分|失球|補射|撲救|反彈|看清|視線/.test(answer))answer='站在球門區外，不碰門將。防守者先站在對手與球門之間，再看落點，別只追著球跑。';
+     if(invented||!answer||/進球|得分|失球|補射|撲救|反彈|看清|看不|看見|看到|視線|完全遮/.test(answer))answer='站在球門區外，不碰門將。防守者先站在對手與球門之間，再看落點，別只追著球跑。';
      answer=advice+answer;
      lines.splice(0,lines.length,'門前掩護要站在哪裡？','球桿怎麼改向才不會揮太大？','防守卡位時怎麼兼顧球和人？');
     }else if(settled){
