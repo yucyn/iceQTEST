@@ -139,4 +139,18 @@ for(const reverse of [false,true]){
    assert.equal(r.events.at(-1).kind==='secure',box==='守住內側');
   }
  }
+
+ for(const size of ['二打一','三打二'])for(const battle of ['自動','連續補射','防守解圍','門將壓球']){
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'標準',rebound:'往下側',outlet:'沿邊',drill:{size,mark:'逼持球者',play:'等接應',chase:'全速回追',zone:'門前掩護',tip:'近身改向',box:'追球',battle}});
+  assert.equal(r.path.length,r.scramble.spots.length);
+  assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
+  const net=r.breakout.net;
+  assert.ok(net.battle);
+  const end=r.events.at(-1).kind;
+  if(battle==='連續補射')assert.equal(r.events.filter(e=>e.kind==='repeat').length,2);
+  if(battle==='防守解圍')assert.equal(end,'relief');
+  if(battle==='門將壓球'||battle==='連續補射')assert.equal(end,'freeze');
+  if(end==='freeze')assert.ok(r.path.slice(net.freeze).every(pt=>pt===r.path[net.freeze]));
+  assert.ok(['rushGoal','relief','freeze'].includes(end));
+ }
 }

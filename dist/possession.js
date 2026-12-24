@@ -605,7 +605,56 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
     }
     event('putback',name(mate)+'搶到反彈球，趁門將還沒回正補射');
     for(let k=0;k<ticks(.16);k++)push(point);
-    shootNet(mate,loc(549,tip?-18:18),510,{y:g.startY+g.side*g.move,elapsed:(at()-g.last)*dt},true);
+    let last=shootNet(mate,loc(549,tip?-18:18),510,{y:g.startY+g.side*g.move,elapsed:(at()-g.last)*dt},true);
+    if(!last.saved)return;
+    const mode=drill.battle||'自動';
+    net.battle=at();
+    event('battle','門前混戰'+(mode==='自動'?'': '（指定練習：'+mode+'）'));
+    timeline.reason='先看球離門將多遠。進攻者找落點，防守者守住內側，另一人準備沿邊解圍。';
+    for(let turn=0;turn<3;turn++){
+     const origin=point,hand=last.startY+last.side*last.move;
+     const cover=mode==='門將壓球'||turn===2||mode==='自動'&&(turn>0||Math.abs(last.cross-hand)<4);
+     const clear=mode==='防守解圍';
+     const dest=cover?[X(527),hand]:clear?loc(466,66):mode==='連續補射'?loc(495,turn?2:24):loc(493,Math.sign(last.cross-170)*side*24);
+     const span=ticks(cover?.24:Math.max(.25,dist(origin,dest)/215));
+     const attackers=[mate,shooter],guards=[safety,chaser];
+     const closest=list=>list.slice().sort((a,b)=>dist(spots[a.id],dest)/speed(a)-dist(spots[b.id],dest)/speed(b))[0];
+     const forward=closest(attackers),def=closest(guards);
+     const back=guards.find(p=>p!==def),other=attackers.find(p=>p!==forward);
+     event('scrum',cover?'球留在門將身前':name(forward)+'搶落點，'+name(def)+'回身爭球，'+name(back)+'補門前');
+     for(let t=1;t<=span+ticks(1);t++){
+      point=mix(origin,dest,Math.min(1,t/span));
+      spots={...spots,
+       [forward.id]:move(forward,cover?loc(495,28):dest,clear?.65:1),
+       [other.id]:move(other,loc(452,-44),.85),
+       [def.id]:move(def,cover?loc(505,-17):dest,mode==='連續補射'?.62:1),
+       [back.id]:move(back,loc(502,53),.9)};
+      push(point);
+      if(t<span)continue;
+      if(cover){
+       net.freeze=at();net.hand=[last.x,hand];
+       event('freeze','門將用手套壓住冰球，停止爭搶');
+       for(let k=0;k<ticks(.35);k++)push(point);
+       return;
+      }
+      const a=dist(spots[forward.id],point),d=dist(spots[def.id],point);
+      if(Math.min(a,d)>17)continue;
+      if(d<=a){
+       event('boxout',name(def)+'先卡住內側，控制冰球');
+       const lane=loc(333,point[1]>170?140:-140);
+       for(let k=0;k<ticks(.22);k++)push(point);
+       event('relief',name(def)+'沿邊解圍，球離開防守區');
+       const start=point;
+       for(let k=1;k<=ticks(.64);k++)push(mix(start,lane,k/ticks(.64)));
+       return;
+      }
+      event('repeat',name(forward)+'先碰到球，第'+(turn+2)+'次補射');
+      for(let k=0;k<ticks(.1);k++)push(point);
+      last=shootNet(forward,loc(549,turn?5:-7),475,{y:hand,elapsed:(at()-last.last)*dt},true);
+      if(!last.saved)return;
+      break;
+     }
+    }
     return;
    }
    event('loose','反彈球仍在爭搶中');return;
