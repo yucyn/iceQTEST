@@ -1,0 +1,8 @@
+{
+ "name":"courtiq-ice-coach",
+ "main":"index.js",
+ "compatibility_date":"2025-09-01",
+ "workers_dev":true,
+ "ai":{"binding":"AI"},
+ "ratelimits":[{"name":"LIMIT","namespace_id":"60824","simple":{"limit":8,"period":60}}]
+}

@@ -47,7 +47,8 @@ footer{margin:16px 0;color:#59726f;font-size:13px}
 <div class="row"><label for="ask"><strong>問 AI 教練</strong> · 點一下暫停提問</label><button type="button" id="clear">清除</button></div>
 <div id="chat" role="log" aria-live="polite"></div>
 <textarea id="ask" maxlength="300" rows="2" required placeholder="例如，為什麼 A 傳完球還要往前滑？"></textarea>
-<div class="row"><small>送出時會將問題、上一輪問答與動畫位置傳給 AI。請勿填寫個資。回答僅供參考。</small><button id="send">送出提問</button></div>
+<label><input id="localOnly" type="checkbox">只用本機教材，不上傳問題</label>
+<div class="row"><small id="privacy">AI 模式會將問題、上一輪問答與動畫位置傳給 Cloudflare Workers AI。請勿填寫個資。額度用完時會改用本機教材。</small><button id="send">送出提問</button></div>
 </form>
 </article><aside>
 <small id="step"></small><h2></h2><p id="prompt"></p><div id="choices"></div>

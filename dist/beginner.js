@@ -162,6 +162,12 @@ function clearCoach(){
 }
 $('#clear').onclick=clearCoach;
 ask.onfocus=pause;
+const coachEndpoint='';
+if(!coachEndpoint){#localOnly.checked=true;#localOnly.disabled=true;#privacy.textContent='Cloudflare AI 尚未啟用，目前使用本機教材。'}
+$('#localOnly').onchange=()=>{
+ previous='';
+ $('#privacy').hidden=$('#localOnly').checked;
+};
 function line(label,value){
  const item=document.createElement('p');
  const title=document.createElement('strong');
@@ -184,10 +190,14 @@ coachForm.onsubmit=async event=>{
  const scene=[p.title,label,positions.join(' '),locked?p.quiz[0]+' 未答':$('#note').textContent,
   locked?'':wrong?p.error:p.intro].join('｜');
  line(label,question);
+ if($('#localOnly').checked||!coachEndpoint){
+  line($('#localOnly').checked?'本機教材':'本機教材（AI 尚未連線）',fallback);
+  ask.value='';previous='';log.scrollTop=log.scrollHeight;return;
+ }
  const reply=line('AI 教練','正在看這一球…');
  $('#send').disabled=true;ask.value='';
  try{
-  const response=await fetch('/api/coach',{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch(coachEndpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({question,scene,previous}),signal:AbortSignal.timeout(23000)});
   if(id!==conversation)return;
   if(response.status===429)throw new Error('limit');
@@ -195,6 +205,7 @@ coachForm.onsubmit=async event=>{
   const {answer}=await response.json();
   if(id!==conversation)return;
   if(!answer)throw new Error();
+  reply.firstChild.textContent='AI 教練 · Cloudflare';
   reply.lastChild.textContent=answer;
   previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
  }catch(e){
@@ -228,3 +239,4 @@ function localTip(q,p,hidden,isBad,at){
  }
  return '這題沒有對應的本機解說。'+p.faq[0]+' '+p.faq[1];
 }
+
