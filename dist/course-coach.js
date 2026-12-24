@@ -15,7 +15,7 @@ export function snapshot(s){
  ].join(' ');
  const goal=l.direction==='defend'?'對方向左進攻':'己方向右進攻';
  const hint=blind?'先找球，再看你和最近的對手之間有哪些空間。'+(r.prediction||''):
- [p.cue||p.body,r.job,r.why].filter(Boolean).join(' ');
+ [r.tasks?.[l.phases.indexOf(p)]||p.cue||p.body,r.job,r.why].filter(Boolean).join(' ');
  const scene=[
   '原課程，己方青綠、關注球員珊瑚色、對手灰色。'+goal+'。'+l.title,label,
   blind?'預判未答，只提示觀察方法，不揭露下一步。':'階段 '+p.title,
@@ -41,6 +41,8 @@ export function mountCoach(state,pause){
  document.querySelector('.playback').after(panel);
  const find=q=>panel.querySelector(q);
  const ask=find('textarea'),log=find('div'),local=find('input'),send=find('[type=submit]');
+ const recommend=mountQuickQuestions(find('form'),pause);
+ let lastTick='';
  let key='',previous='',active;
  function reset(){
   active?.abort();active=null;previous='';log.replaceChildren();ask.value='';send.disabled=false;
@@ -48,6 +50,8 @@ export function mountCoach(state,pause){
  function sync(){
   const k=[LESSON.id,LESSON.caseId,state.role,predicting(state)].join('/');
   if(k!==key){reset();key=k}
+  const tick=k+'|'+Math.floor(state.t*5)+'|'+getPhase(state.t).title;
+  if(tick!==lastTick||!state.playing){lastTick=tick;recommend(suggestions(state))}
   const text=LESSON.number+' · '+state.role+' '+LESSON.roles[state.role].name+' · '+state.t.toFixed(1)+' 秒';
   if(find('span').textContent!==text)find('span').textContent=text;
  }
@@ -56,7 +60,7 @@ export function mountCoach(state,pause){
   head.textContent=title;item.append(head,document.createElement('br'),text);
   log.append(item);log.scrollTop=log.scrollHeight;return item;
  }
- find('[type=button]').onclick=reset;
+ find('form > button[type=button]').onclick=reset;
  local.onchange=()=>{previous='';active?.abort()};
  panel.ontoggle=()=>{if(panel.open)pause()};
  ask.onfocus=pause;
@@ -90,3 +94,16 @@ export function mountCoach(state,pause){
  sync();return sync;
 }
 
+export function suggestions(s){
+ const t=s.t,id=s.role,name=LESSON.roles[id].name;
+ if(predicting(s))return [name+'做預判前先看誰？','怎麼看出哪條傳球路線被封住？','不說答案，給我一個觀察提示好嗎？'];
+ const a=position(id,Math.max(0,t-1)),b=position(id,t),ball=puck(t);
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'右':'左'):(dy>0?'下':'上');
+ const dist=Math.hypot(b.x-ball.x,b.y-ball.y);
+ const movement=t<0.1?name+'為什麼從這裡起步？':
+  Math.hypot(dx,dy)<5?name+'留在這裡有什麼用？':name+'剛才為什麼往畫面'+dir+'方滑？';
+ return [movement,dist<50?'球就在附近，'+name+'要先看哪裡？':
+  LESSON.direction==='defend'?name+'該靠近球還是守住空間？':name+'怎麼滑才方便隊友傳球？',
+  '「'+getPhase(t).title+'」這一步最容易犯什麼錯？'];
+}

@@ -1,0 +1,5 @@
+fieldset.quickQuestions{border:0;padding:0;margin:12px 0;min-width:0;display:grid;gap:6px}
+.quickQuestions legend{font-size:13px;font-weight:700;color:#285e58;margin-bottom:6px}
+#courseCoach .quickQuestions button,#coach .quickQuestions button{background:white;color:#145850;font:600 14px/1.45 system-ui;text-align:left;white-space:normal;border:1px solid #aad2c8;border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.quickQuestions button::before{content:'↗  ';color:#188475}
+.quickQuestions button:disabled{opacity:.5}

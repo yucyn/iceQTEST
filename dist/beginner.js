@@ -63,6 +63,7 @@ function point(path,t){
 }
 const rink='<rect x="10" y="10" width="580" height="320" rx="76" fill="#f4fbff" stroke="#97b8c5" stroke-width="5"/><path d="M300 12V328" stroke="#e7a8ad" stroke-width="4"/><circle cx="300" cy="170" r="47" fill="none" stroke="#a5cadc" stroke-width="3"/>';
 function draw(){
+ recommend(beginnerQuestions());
  const p=play(), t=elapsed/2000;
  const paths=p.paths.map((path,i)=>wrong&&p.bad[i]||path);
  let out=court?'<rect x="10" y="10" width="580" height="320" fill="#ffe4bc" stroke="#b97b43" stroke-width="4"/><path d="M300 10V330" stroke="white" stroke-width="3"/>':rink;
@@ -222,6 +223,7 @@ coachForm.onsubmit=async event=>{
  }
 };
 
+const recommend=mountQuickQuestions(coachForm,pause);
 lesson(0);
 
 function localTip(q,p,hidden,isBad,at){
@@ -244,3 +246,16 @@ function localTip(q,p,hidden,isBad,at){
  return '這題沒有對應的本機解說。'+p.faq[0]+' '+p.faq[1];
 }
 
+function beginnerQuestions(){
+ const i=plays.indexOf(play()),step=Math.min(2,Math.floor(elapsed/2000));
+ if(locked)return ['這題先看哪位球員？','怎麼看出空檔在哪？','能只給我一個提示嗎？'];
+ const cues=[
+ ['A 為什麼先傳給 B？','A 為什麼往上方繞？','B 該在什麼時候回傳？'],
+ ['A 要怎麼找傳球路線？','C 為什麼往下拉開？','B 為什麼往門前靠？'],
+ ['為什麼讓 A 先上前？','B 為什麼要跟著 2 號退？','C 為什麼要注意 3 號？'],
+ ['A 傳球前要先看誰？','失去球權後 A 為什麼還要靠近球？','C 為什麼先回到中間？']
+ ];
+ return [wrong?['A 傳完就停會怎樣？','B 和 C 擠在一起有什麼問題？','B 跟著搶球會漏掉誰？','B 和 C 沒回防會怎樣？'][i]:cues[i][step],
+  [court?'籃球空切和冰球走位哪裡相似？':'B 怎麼知道 A 準備好接球了？','C 和 A 要隔多遠？','C 怎麼兼顧球和遠側對手？','B 轉身回防要先看誰？'][i],
+  wrong?'這一秒最先要改哪個動作？':'這段走位能用籃球來解釋嗎？'];
+}
