@@ -85,4 +85,17 @@ for(const reverse of [false,true]){
   if(outlet==='沿邊'||outlet==='自動')assert.ok(r.events.some(e=>e.kind==='backcheck')&&r.events.at(-1).kind==='rush');
   if(r.breakout.exit)assert.ok(reverse?r.path.at(-1)[0]>=400:r.path.at(-1)[0]<=200);
  }
+
+ for(const size of ['二打一','三打二'])for(const mark of ['封傳球線','逼持球者'])for(const play of ['傳球','自己射門','等接應']){
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'敏捷',rebound:'往下側',outlet:'沿邊',drill:{size,mark,play}});
+  assert.ok(r.breakout.entry);
+  assert.equal(r.path.length,r.scramble.spots.length);
+  assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
+  assert.equal(r.events.some(e=>e.kind==='delay'),play==='等接應');
+  assert.equal(!!r.breakout.cross,play!=='自己射門');
+  if(play==='傳球'&&mark==='封傳球線')assert.equal(r.events.at(-1).kind,'steal');
+  if(play==='自己射門'&&mark==='逼持球者')assert.equal(r.events.at(-1).kind,'blocked');
+  if(play==='傳球'&&mark==='逼持球者')assert.ok(r.events.some(e=>e.kind==='receive'));
+  console.log(reverse,size,mark,play,r.events.at(-1).text);
+ }
 }
