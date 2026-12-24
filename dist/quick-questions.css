@@ -39,3 +39,4 @@ svg.comparing>:is(#players,#puck,#opponents,#trails,#connections,#future,.beginn
 #courseCoach .compareRink .goalReview button[aria-pressed=true],#coach .compareRink .goalReview button[aria-pressed=true]{background:#145951;color:white}
 
 svg.comparing #goalies{visibility:hidden}
+.secondPlay{padding:10px;margin:8px 0;background:#fff5d9;border-radius:10px;color:#533b16}.secondPlay[hidden]{display:none!important}.raceNote{font-size:14px;line-height:1.6;margin:6px 0}.compareRink .raceAsk{margin-left:5px}

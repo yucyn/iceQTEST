@@ -1,5 +1,5 @@
 // Both branches use identical rink units, action timing and contact rules.
-function simulatePossession({frames,players,start,end,initial,reference,branch,action='auto',aim='auto',skills={},keeper='標準',pace='一般',loft='貼冰'}){
+function simulatePossession({frames,players,start,end,initial,reference,branch,action='auto',aim='auto',skills={},keeper='標準',pace='一般',loft='貼冰',rebound=null}){
  const n=frames.length-1,dt=(end-start)/n;
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const mix=(a,b,u)=>a.map((x,j)=>x+(b[j]-x)*u);
@@ -116,7 +116,10 @@ function simulatePossession({frames,players,start,end,initial,reference,branch,a
  }
  if(!done&&flight){i=n;record('pending',flight.type==='shot'?'射門仍在途中':'球仍在移動')}
  if(!events.length){i=n;record('loose','未有人控球')}
- return {events,path,shots,summary:events.map(e=>e.t+'秒'+e.text).join('，')};
+ const run={events,path,shots};
+ if(rebound)playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound});
+ run.summary=events.map(e=>e.t+'秒'+e.text).join('，');
+ return run;
 }
 // Illustrative rink units, not calibrated to a league or a real player.
 // Vertical motion in cm. Aim is the intended height at the goal line.
@@ -125,14 +128,15 @@ function puckHeight(g,u){
  const t=Math.max(0,Math.min(1,u));
  return g.height*t+490*g.flightTime*g.flightTime*t*(1-t);
 }
-function keeperPlan(from,to,speed,level,first,steps,dt,loft='貼冰',liftError=0){
+function keeperPlan(from,to,speed,level,first,steps,dt,loft='貼冰',liftError=0,recovery=null){
  const sign=to[0]>300?-1:1;
  const range=Math.max(.001,Math.abs(to[0]-from[0]));
  const depth=Math.min(13,range*.24),fraction=1-depth/range;
  const angle=Math.atan2(from[1]-170,range);
- const startY=170+Math.sin(angle)*(level==='敏捷'?18:level==='入門'?9:14);
+ const readyY=170+Math.sin(angle)*(level==='敏捷'?18:level==='入門'?9:14);
+ const startY=recovery?readyY+(recovery.y-readyY)*Math.max(0,1-recovery.elapsed/1.3):readyY;
  const cross=to[1]+(from[1]-to[1])*depth/range;
- const delay=level==='敏捷'?.11:level==='入門'?.29:.20;
+ const delay=(level==='敏捷'?.11:level==='入門'?.29:.20)+(recovery?Math.max(0,.17-.16*recovery.elapsed):0);
  const slide=level==='敏捷'?104:level==='入門'?53:74;
  const flightTime=Math.hypot(to[0]-from[0],to[1]-from[1])/speed;
  const height=({貼冰:0,低球:18,半高球:65,高球:103}[loft]||0)+(loft==='高球'?liftError:0);
@@ -237,5 +241,96 @@ function frontView(g,frame){
  ${frame>=g.first?'<ellipse cx="'+x+'" cy="185" rx="11" ry="3" fill="#13262b38"/><polyline points="'+path+'" fill="none" stroke="#e17327" stroke-width="4" stroke-dasharray="6 4"/><circle cx="'+x+'" cy="'+y+'" r="7" stroke="white" stroke-width="2" fill="#101f28"/>':''}
  `;
  return {svg,height:Math.round(z)};
+}
+
+
+// Continue the saved shot on its own timeline, without changing course frames.
+function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound}){
+ const shot=run.shots.at(-1);
+ if(!shot||shot.status!=='撲救成功')return;
+ const first=shot.last,from=run.path[first],sign=shot.sign;
+ const record=(kind,text,i)=>run.events.push({kind,text,i,t:(start+i*dt).toFixed(1)});
+ if(rebound==='自動'&&(shot.gear==='手套'||shot.gear==='胸甲')){
+  record('held','門將收住球，沒有補射',first);return;
+ }
+ const side=rebound==='往上側'?-1:rebound==='往下側'?1:rebound==='正前方'?0:
+  Math.abs(shot.cross-170)<4?0:Math.sign(shot.cross-170);
+ const strength=Math.min(132,Math.max(64,shot.speed*.14))*(shot.gear==='擋板'?1.1:1);
+ const goal=[sign>0?51:549,170];
+ const target=[from[0]+sign*strength*(side ? .73 : 1),from[1]+side*strength*.72];
+ const direction=side<0?'畫面上側':side>0?'畫面下側':'門前中央';
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const mix=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u);
+ const name=p=>p.opp&&!p.label.startsWith('紅')&&!p.label.startsWith('對方')?'對方'+p.label:p.label;
+ let spots=frames[first][branch];
+ const speed=p=>skills[p.id]==='入門'?95:skills[p.id]==='防守型'?142:122;
+ const rank=team=>players.filter(p=>p.opp===team).sort((a,b)=>dist(spots[a.id],target)/speed(a)-dist(spots[b.id],target)/speed(b));
+ const [attacker,back]=rank(sign>0),[defender,cover]=rank(sign<0);
+ const chase=[attacker,defender].filter(Boolean);
+ const roles=new Map(chase.map(p=>[p,target]));
+ if(cover)roles.set(cover,mix(goal,target,.36));
+ if(back)roles.set(back,[goal[0]+sign*73,170-(side||1)*55]);
+ const r=run.scramble={first,target,direction,spots:[],roles:[...roles.keys()].map(p=>p.id)};
+ record('rebound',(rebound==='自動'?shot.gear:'指定練習')+'反彈到'+direction,first);
+ const detail=[name(attacker)+'搶補射',defender&&name(defender)+'爭球',cover&&name(cover)+'守門前',back&&name(back)+'到另一側接應'].filter(Boolean).join('、');
+ record('race',detail,first+1);
+ run.path.length=first+1;r.spots[first]=spots;
+ const push=pt=>{run.path.push(pt);r.spots[run.path.length-1]=spots};
+ const ticks=seconds=>Math.max(1,Math.ceil(seconds/dt));
+ let winner,point=from;
+ for(let j=1;j<=ticks(3.6);j++){
+  const u=Math.min(1,j*dt/.65);
+  point=mix(from,target,u*(2-u));
+  const next={...spots};
+  for(const [p,dest] of roles){
+   if(j*dt<(skills[p.id]==='防守型' ? .10 : .18))continue;
+   const a=spots[p.id],aim=chase.includes(p)?mix(point,target,.45):dest;
+   next[p.id]=mix(a,aim,Math.min(1,speed(p)*dt/Math.max(.1,dist(a,aim))));
+  }
+  spots=next;push(point);
+  if(j*dt<.16)continue;
+  const order=chase.slice().sort((a,b)=>dist(spots[a.id],point)-dist(spots[b.id],point));
+  if(dist(spots[order[0].id],point)<=21){
+   winner=order[0];break;
+  }
+ }
+ const reached=run.path.length-1;
+ r.pickup=reached;
+ if(!winner){record('loose','還沒有人控制反彈球',reached);return}
+ if(winner===defender){
+  record('clear',name(winner)+'先到，往側邊解圍',reached);
+  const out=[point[0]+sign*106,point[1]<170?23:317];
+  for(let j=1;j<=ticks(.46);j++)push(mix(point,out,j/ticks(.46)));
+  return;
+ }
+ record('recover',name(winner)+'先搶到反彈球',reached);
+ const wait=ticks(skills[winner.id]==='入門' ? .38 : .19);
+ for(let j=1;j<=wait;j++){
+  if(defender){
+   const d=spots[defender.id];
+   spots={...spots,[defender.id]:mix(d,point,Math.min(1,speed(defender)*dt/Math.max(.1,dist(d,point))))};
+  }
+  push(point);
+ }
+ const at=run.path.length-1;
+ if(defender&&dist(spots[defender.id],point)<14){
+  record('deny',name(defender)+'回追破壞補射',at);return;
+ }
+ const to=[goal[0],170-(side||1)*18];
+ const power=skills[winner.id]==='重砲'?805:skills[winner.id]==='入門'?470:605;
+ const steps=Math.max(2,ticks(dist(point,to)/power));
+ const g=keeperPlan(point,to,power,keeper,at,steps,dt,'低球',0,
+  {y:shot.startY+shot.side*shot.move,elapsed:(at-first)*dt});
+ Object.assign(g,{shooter:name(winner),profile:skills[winner.id]||'均衡',pace:'二次補射',speed:power,last:at+steps,status:g.outcome,second:true});
+ run.shots.push(g);record('second',g.shooter+'近門補射',at);
+ for(let j=1;j<=steps;j++){
+  const pt=mix(point,to,j/steps);
+  const hit=players.find(p=>p.opp!==winner.opp&&dist(spots[p.id],pt)<15);
+  if(hit){
+   push(pt);g.status='封堵';g.last=at+j;record('block',name(hit)+'補位封堵補射',at+j);return;
+  }
+  push(j===steps&&g.saved?[g.x,g.cross]:pt);
+ }
+ record(g.saved?'secondSave':'secondGoal',g.saved?'門將用護腿擋下補射':g.shooter+'補射進球',g.last);
 }
 

@@ -52,3 +52,19 @@ const heightTrial=loft=>{
 assert.ok(heightTrial('低球').events.some(e=>e.kind==='block'));
 assert.ok(!heightTrial('高球').events.some(e=>e.kind==='block'));
 console.log('PASS: loft, crossbar, mirrored glove/blocker, pads, high shot clears lane');
+function reboundTest(points,dir='自動',loft='低球',aim='正中'){
+ const players=Object.keys(points).map(id=>({id,label:id,opp:id.startsWith('O')}));
+ const frames=Array.from({length:61},()=>({before:points,after:points}));
+ const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim,loft,pace:'輕推',keeper:'敏捷',rebound:dir});
+ assert.ok(r.path.every(p=>p.every(Number.isFinite)));
+ assert.ok(r.events.every((e,i)=>e.i<r.path.length&&(!i||e.i>=r.events[i-1].i)));
+ console.log(dir,r.summary);
+ return r;
+}
+const attack={A:[320,170],B:[440,92],C:[440,248]};
+const up=reboundTest(attack,'往上側'),down=reboundTest(attack,'往下側');
+assert.match(up.summary,/B先搶到/);assert.match(down.summary,/C先搶到/);
+assert.equal(up.shots.length,2);
+assert.match(reboundTest({...attack,OD:[488,209],OC:[498,248]},'往下側').summary,/解圍/);
+assert.match(reboundTest(attack,'自動','高球','下角').summary,/收住球/);
+assert.match(reboundTest(attack,'自動','低球').summary,/反彈到門前中央/);
