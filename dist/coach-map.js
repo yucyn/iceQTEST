@@ -1,7 +1,8 @@
-function mountCoachMap(svg,log,read){
+function mountCoachMap(svg,log,read,pause){
  const panel=document.createElement('div');
  panel.className='coachMap';panel.hidden=true;log.after(panel);
  panel.innerHTML='<div><strong>教練圖解</strong><button type="button">隱藏標示</button></div><div class="mapBody"><div class="mapChips"></div><div class="mapView"></div><small></small></div>';
+ const compare=mountComparison(log,read,pause,svg);
  const toggle=panel.querySelector('button'),body=panel.querySelector('.mapBody'),chips=panel.querySelector('.mapChips');
  let chosen=[],zoneList=[],focus='',layer=null,last='',key='';
  const zones=[
@@ -96,5 +97,5 @@ function mountCoachMap(svg,log,read){
   panel.querySelector('small').textContent='金圈是球員，紫色是'+(zoneList.map(z=>z[6]?marked[0].label+'附近':z[1]).join('、')||'提示區')+'。'+(past?'綠實線是剛滑過的路。':'')+(next?'橘虛線是接下來兩秒內的示範。':'')+(f.hideOpp&&marked.some(p=>p.opp)?'開啟對手顯示即可看到對方球員。':'');
  }
  toggle.onclick=()=>{body.hidden=!body.hidden;toggle.textContent=body.hidden?'顯示標示':'隱藏標示';if(body.hidden)remove();else sync()};
- return {clear,show,sync};
+ return {clear,show,sync,compare};
 }

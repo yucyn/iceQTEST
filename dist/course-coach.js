@@ -56,17 +56,17 @@ export function mountCoach(state,pause){
    return {id,opp,label:(opp?'對方':'')+name,match:new RegExp(opp?prefix+pattern+'|(?<![A-Z])'+id+'(?![A-Z])':'(?<!'+prefix+')'+pattern),
     at:t=>{const {x,y}=position(id,t);return [x,y]}};
   });
-  return {w:1000,h:600,t:state.t,end:l.duration,key:[l.id,l.caseId,state.role,predicting(state)].join('/'),players,role:state.role,hideOpp:!state.opponents,blind:predicting(state),playing:state.playing};
- });
+  return {w:1000,h:600,ball:t=>{const {x,y}=puck(t);return [x,y]},t:state.t,end:l.duration,key:[l.id,l.caseId,state.role,predicting(state)].join('/'),players,role:state.role,hideOpp:!state.opponents,blind:predicting(state),playing:state.playing};
+ },pause);
  let lastTick='';
  let key='',previous='',active;
  function reset(){
-  map.clear();recommend.clear();active?.abort();active=null;previous='';log.replaceChildren();ask.value='';send.disabled=false;
+  map.compare.reset();map.clear();recommend.clear();active?.abort();active=null;previous='';log.replaceChildren();ask.value='';send.disabled=false;
  }
  function sync(){
   const k=[LESSON.id,LESSON.caseId,state.role,predicting(state)].join('/');
   if(k!==key){reset();key=k}
-  map.sync();
+  map.sync();if(predicting(state))map.compare.reset();else map.compare.sync();
   const tick=k+'|'+Math.floor(state.t*5)+'|'+getPhase(state.t).title;
   if(tick!==lastTick||!state.playing){lastTick=tick;recommend(suggestions(state))}
   const text=LESSON.number+' · '+state.role+' '+LESSON.roles[state.role].name+' · '+state.t.toFixed(1)+' 秒';
@@ -85,24 +85,26 @@ export function mountCoach(state,pause){
   e.preventDefault();pause();sync();
   const question=ask.value.trim();
   if(!question||send.disabled)return;
+  const trial=map.compare.prepare(question);
   const {label,scene,hint}=snapshot(state);
+  const explain=text=>trial?trial.replay():map.show(text,question);
   map.clear();line(label,question);ask.value='';
-  if(local.checked){line('本機教材',hint);map.show(hint,question);return}
+  if(local.checked){line('本機教材',trial?.hint||hint);explain(hint);return}
   const reply=line('AI 教練','正在看這一球…');
   const request=new AbortController();active=request;send.disabled=true;
   const timer=setTimeout(()=>request.abort(),23000);
   try{
    const response=await fetch(endpoint,{method:'POST',credentials:'omit',signal:request.signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({scene,question,previous})});
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:trial?(trial.scene+'｜'+scene).slice(0,850):scene,question,previous})});
    if(!response.ok)throw Error();
    const {answer,followups}=await response.json();
    if(!answer)throw Error();
    if(active!==request)return;
-   reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);map.show(answer,question);
+   reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);explain(answer);
    previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
   }catch{
    if(active!==request)return;
-   recommend.clear();reply.firstChild.textContent='本機教材（AI 暫時無法使用）';reply.lastChild.textContent=hint;map.show(hint,question);previous='';
+   recommend.clear();reply.firstChild.textContent='本機教材（AI 暫時無法使用）';reply.lastChild.textContent=trial?.hint||hint;explain(hint);previous='';
   }finally{
    clearTimeout(timer);
    if(active===request){active=null;send.disabled=false;log.scrollTop=log.scrollHeight}

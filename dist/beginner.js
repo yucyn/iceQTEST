@@ -85,7 +85,7 @@ function draw(){
    '<circle r="'+(court?10:7)+'" fill="'+(court?'#f59522':'#111e27')+'" stroke="#16232a" stroke-width="2"/>':
    '<circle r="19" fill="'+(i<blue?'#1668ad':'#bd4245')+'" stroke="white" stroke-width="3"/><text y="7" text-anchor="middle" font-size="21" font-weight="bold" fill="white">'+(i<blue?'ABC'[i]:i-blue+1)+'</text>')+'</g>';
  });
- $('svg').innerHTML=out+'</g>';coachMap.sync();
+ $('svg').innerHTML=out+'</g>';coachMap.sync();if(locked)coachMap.compare.reset();else coachMap.compare.sync();
  $('input').value=elapsed;
  $('#time').textContent=(elapsed/1000).toFixed(1)+' / 6 秒';
  $('#note').textContent=locked?'先選答案，再看動畫。':wrong?p.error:p.tips[Math.min(2,Math.floor(t))];
@@ -159,7 +159,7 @@ units.forEach((name,i)=>$('nav').append(button('0'+(i+1)+'　'+name,()=>lesson(i
 const coachForm=$('#coach'), ask=$('#ask'), log=$('#chat');
 let conversation=0, previous='';
 function clearCoach(){
- coachMap.clear();recommend.clear();conversation++;previous='';log.replaceChildren();ask.value='';
+ coachMap.compare.reset();coachMap.clear();recommend.clear();conversation++;previous='';log.replaceChildren();ask.value='';
  $('#send').disabled=false;
 }
 $('#clear').onclick=clearCoach;
@@ -186,7 +186,9 @@ coachForm.onsubmit=async event=>{
  const question=ask.value.trim();
  if(!question||$('#send').disabled)return;
  pause();
- const fallback=localTip(question,play(),locked,wrong,elapsed);
+ const trial=coachMap.compare.prepare(question);
+ const explain=text=>trial?trial.replay():coachMap.show(text,question);
+ const fallback=trial?.hint||localTip(question,play(),locked,wrong,elapsed);
  const id=conversation,p=play(),blue=p===plays[0]?2:3;
  const positions=p.paths.map((path,i)=>{
   const name=i===p.paths.length-1?'球':i<blue?'藍'+'ABC'[i]:'紅'+(i-blue+1);
@@ -197,14 +199,14 @@ coachForm.onsubmit=async event=>{
   locked?'':wrong?p.error:p.intro].join('｜');
  coachMap.clear();line(label,question);
  if($('#localOnly').checked||!coachEndpoint){
-  line($('#localOnly').checked?'本機教材':'本機教材（AI 尚未連線）',fallback);coachMap.show(fallback,question);
+  line($('#localOnly').checked?'本機教材':'本機教材（AI 尚未連線）',fallback);explain(fallback);
   ask.value='';previous='';log.scrollTop=log.scrollHeight;return;
  }
  const reply=line('AI 教練','正在看這一球…');
  $('#send').disabled=true;ask.value='';
  try{
   const response=await fetch(coachEndpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({question,scene,previous}),signal:AbortSignal.timeout(23000)});
+   body:JSON.stringify({question,scene:trial?(trial.scene+'｜'+scene).slice(0,850):scene,previous}),signal:AbortSignal.timeout(23000)});
   if(id!==conversation)return;
   if(response.status===429)throw new Error('limit');
   if(!response.ok)throw new Error();
@@ -212,12 +214,12 @@ coachForm.onsubmit=async event=>{
   if(id!==conversation)return;
   if(!answer)throw new Error();
   reply.firstChild.textContent='AI 教練 · Cloudflare';
-  reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);coachMap.show(answer,question);
+  reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);explain(answer);
   previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
  }catch(e){
   if(id!==conversation)return;
   recommend.clear();reply.firstChild.textContent='本機教材提示（AI 暫時無法使用）';
-  reply.lastChild.textContent=fallback;coachMap.show(fallback,question);
+  reply.lastChild.textContent=fallback;explain(fallback);
   previous='';
  }finally{
   if(id===conversation){$('#send').disabled=false;log.scrollTop=log.scrollHeight}
@@ -232,8 +234,8 @@ const coachMap=mountCoachMap($('svg'),log,()=>{
   return {id,opp,label:opp?'紅 '+id+' 號':'藍 '+id,match:new RegExp(opp?'(?:紅隊|紅)? *'+id+' *號|紅隊 *'+id:'(?<![A-Za-z])'+id+'(?![A-Za-z])'),
    at:t=>point(wrong&&p.bad[i]||path,t/2)};
  });
- return {w:600,h:340,t:elapsed/1000,end:6,key:[unit,round,wrong,court,locked].join('/'),players,role:'A',blind:locked,playing:!!frame};
-});
+ return {w:600,h:340,ball:t=>point(wrong&&p.bad[p.paths.length-1]||p.paths.at(-1),t/2),t:elapsed/1000,end:6,key:[unit,round,wrong,court,locked].join('/'),players,role:'A',blind:locked,playing:!!frame};
+},pause);
 const recommend=mountQuickQuestions(coachForm,pause);
 lesson(0);
 

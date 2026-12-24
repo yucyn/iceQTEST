@@ -11,3 +11,12 @@ fieldset.quickQuestions{border:0;padding:0;margin:12px 0;min-width:0;display:gri
 #courseCoach .coachMap button[aria-pressed=true],#coach .coachMap button[aria-pressed=true]{background:#145951;color:white}
 .mapView svg{display:block;width:100%;height:auto;pointer-events:none;max-height:300px;margin:6px 0}
 .mapView .token-label{text-anchor:middle;fill:white;font-weight:bold;dominant-baseline:central}
+.compareRink{margin:10px 0;color:#174242;font-size:14px}
+.compareBody{background:#f5f9f7;padding:9px;border-radius:12px;border:1px solid #b7d5d0}
+.compareBody[hidden],.compareRink[hidden]{display:none!important}
+.compareRow{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin:6px 0}
+#courseCoach .compareRink button,#coach .compareRink button,.compareRink select{background:white;color:#154847;border:1px solid #a9cac6;border-radius:9px;font:600 14px system-ui;min-height:40px;padding:7px}
+#courseCoach .compareRink .tryRoute,#coach .compareRink .tryRoute,#courseCoach .compareRink .sendRoute,#coach .compareRink .sendRoute{width:100%;background:#135953;color:white;margin:5px 0}
+.compareRink svg{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
+.compareRink .insight{line-height:1.6;margin:6px 0}
+svg.comparing>:is(#players,#puck,#opponents,#trails,#connections,#future,.beginnerTokens,.coachOverlay){visibility:hidden}
