@@ -60,7 +60,7 @@ export default {
      if(!answer||invented||/進球|撲救|攔截|封堵|得分|射入/.test(answer))answer='防守者往你靠，先看另一側隊友的球桿能不能接球。守方擋著橫傳路線，自己前方又空，就直接射。兩條路都被擋住，先往外滑等隊友跟上，別停在原地。';
      lines.splice(0,lines.length,'怎麼看出傳球線被封住？','什麼時候該自己射門？','等接應會有什麼風險？');
     }else if(!success||invented||!answer||/進球|射入|射門得分/.test(answer)||(!success&&/成功出區|成功反攻|帶球進入/.test(answer))||(!cut&&/遭到攔截|被攔截/.test(answer)))answer=tip;
-    if(!success){
+    if(!success&&!battle){
      answer=cut?'接球者看起來有空間，但球要先通過防守者。重播時，先看對手滑進傳球線的時機，再試另一條出區路線。':log.includes('接應未到')?'球比隊友更早到。等隊友轉身、球桿準備好再出球。':tip;
      lines.splice(0,lines.length,'怎麼判斷傳球線是否安全？','隊友要滑到哪裡接應？','什麼時候應該先解圍？');
     }
