@@ -12,6 +12,7 @@ export default async function coach(req,res){
   const bucket=requests.get(ip)||{count:0,until:now+60000};
   requests.set(ip,bucket);
   if(++bucket.count>8||requests.size>500)return fail(429,'limit');
+  
   const token=process.env.AI_GATEWAY_API_KEY||req.headers['x-vercel-oidc-token']||process.env.VERCEL_OIDC_TOKEN;
   if(!token)return fail(503,'config');
   try{
@@ -29,9 +30,10 @@ export default async function coach(req,res){
     const answer=data.choices?.[0]?.message?.content?.trim();
     if(!response.ok||!answer){
       console.warn('coach gateway',response.status,data.error?.code);
-      const reason=data.error?.message||''; return fail(503,[data.error?.type,data.error?.code,...reason.match(/credit|free tier|payment|balance|billing|oidc|team|disabled|model|access|account|verify|card|plan|region/ig)||[]].join('-').slice(0,140));
+      return fail(503,data.error?.type==='customer_verification_required'?'verification_required':'gateway');
     }
     res.json({answer});
   }catch{return fail(503,'offline')}
 }
+
 

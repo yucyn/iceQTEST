@@ -174,6 +174,7 @@ coachForm.onsubmit=async event=>{
  const question=ask.value.trim();
  if(!question||$('#send').disabled)return;
  pause();
+ const fallback=localTip(question,play(),locked,wrong,elapsed);
  const id=conversation,p=play(),blue=p===plays[0]?2:3;
  const positions=p.paths.map((path,i)=>{
   const name=i===p.paths.length-1?'球':i<blue?'藍'+'ABC'[i]:'紅'+(i-blue+1);
@@ -198,11 +199,32 @@ coachForm.onsubmit=async event=>{
   previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
  }catch(e){
   if(id!==conversation)return;
-  reply.lastChild.textContent=e.message==='limit'?'提問太快了，請稍等一分鐘再試。':'AI 暫時無法回覆。先看本課提示：'+(locked?'看看哪裡有空間。':p.cue)+' 稍後可重新送出。';
-  if(!ask.value)ask.value=question;
+  reply.firstChild.textContent='本機教材提示（AI 暫時無法使用）';
+  reply.lastChild.textContent=fallback;
+  previous='';
  }finally{
   if(id===conversation){$('#send').disabled=false;log.scrollTop=log.scrollHeight}
  }
 };
 
 lesson(0);
+
+function localTip(q,p,hidden,isBad,at){
+ if(hidden)return '先看持球者，再找誰能移動到沒人守的位置。防守時，看看通往左邊球門的路有沒有人擋。';
+ if(/重播|慢動作|太快|看不清/.test(q))return '把速度改成 ½ 倍，再按歸零、播放。先只看一名球員的路線。';
+ if(/誰.*(拿球|持球|有球)|球在哪/.test(q)){
+  if(at%2000>0)return '看黑色小圓點（籃球場是橘色）。球可能還在傳球途中，拖曳時間軸到下一個整數偶數秒，看看誰接到球。';
+  return '看球旁邊的字母或號碼。藍隊用字母，紅隊用數字。'+p.tips[Math.min(2,at/2000)];
+ }
+ if(isBad)return p.error+' 試著改成這樣：'+p.cue;
+ if(/為什麼|怎麼|哪|誰|如何|原因|然後|接著|如果|可以|該|[ABC]|傳球|補位|防守|回防|空切|走位|隊友|追球|進攻|拉開/i.test(q)){
+  const guide=[
+   /B|接球的人/.test(q)?'B 先接球，等 A 繞過紅隊 1 號再回傳。太早傳，球可能被攔下。':'A 往畫面上方滑，是為了繞開紅隊 1 號。就像籃球傳球後切入，讓 B 有空間把球傳回來。',
+   /B/.test(q)?'B 往右側球門靠近，準備接 C 的傳球。若也回頭找 A，門前就沒人接球了。':'C 往下拉開，讓 A 有兩個方向能傳。就像三個人站在三角形的三個角，對手比較難一次擋住兩條路。',
+   /C|遠側/.test(q)?'C 要留意遠側的 3 號。只顧著看球，3 號就可能從另一邊溜到門前。':'A 已經去逼持球者了。B 留在 2 號和左邊球門之間，才能擋住門前接球的機會。',
+   /A|施壓/.test(q)?'第 2 秒紅隊搶到球。A 離球近，先拖慢對方，讓隊友有時間回防。':'第 2 秒紅隊攔到球，進攻方向反過來了。C 先往左守中間，B 跟回去看住 2 號。'
+  ];
+  return guide[plays.indexOf(p)];
+ }
+ return '這題沒有對應的本機解說。'+p.faq[0]+' '+p.faq[1];
+}
