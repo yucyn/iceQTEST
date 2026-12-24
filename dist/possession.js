@@ -605,6 +605,79 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
     }
     event('putback',name(mate)+'搶到反彈球，趁門將還沒回正補射');
     for(let k=0;k<ticks(.16);k++)push(point);
+    function faceOff(){
+     const choice=drill.draw;
+     if(!choice||choice==='停在壓球')return;
+     const atk=choice.startsWith('攻方'),wide=choice.includes('沿邊'),quick=choice.includes('快射');
+     const flank=drill.dot==='上側'?-1:drill.dot==='下側'?1:point[1]<170?-1:1;
+     const P=(x,y)=>[X(x),170+flank*y];
+     const order=list=>list.slice().sort((a,b)=>{
+      const rank=p=>/中鋒|^O?C$/.test(p.label)?0:/後衛/.test(p.label)?2:1;
+      return rank(a)-rank(b);
+     });
+     const A=order([winner,...own]),D=order(rivals);
+     const ac=A[0],dc=D[0],aw=A[1],dw=D[1],ad=A.at(-1),dd=D.at(-1);
+     const dot=P(482,83);
+     const draw=timeline.draw={start:at()+1,dot,choice,atk};
+     const lineup=(team,coords)=>team.forEach((p,k)=>spots[p.id]=P(...coords[k===team.length-1?4:k]));
+     spots={...spots};
+     lineup(A,[[462,83],[435,136],[423,-28],[420,-116],[413,49]]);
+     lineup(D,[[502,83],[534,136],[491,-52],[520,-104],[519,17]]);
+     point=dot;
+     const wait=t=>{for(let i=0;i<ticks(t);i++)push(point)};
+     wait(.05);
+     event('lineup','防守區爭球（'+(flank<0?'上側':'下側')+'指定練習）'+choice+'，'+name(ac)+'和'+name(dc)+'對位，'+name(aw)+'靠邊，'+name(dd)+'守門前');
+     wait(1.12);
+     draw.drop=at();
+     event('drop','落球，雙方下桿');
+     wait(.16);
+     const skate=(n,targets,from,to,holder)=>{
+      for(let j=1;j<=n;j++){
+       const next={...spots};
+       for(const [p,goal] of targets)next[p.id]=move(p,goal);
+       spots=next;
+       point=holder?spots[holder.id]:mix(from,to,j/n);
+       push(point);
+      }
+     };
+     const passTo=(who,targets,kind,msg)=>{
+      const end=spots[who.id];
+      event(kind,msg);
+      skate(ticks(dist(point,end)/285),targets,point,end);
+      event('drawTake',name(who)+'接到球');
+     };
+     if(atk){
+      const rec=quick?aw:ad;
+      passTo(rec,[[dc,P(493,53)],[dw,P(499,126)]],'drawWin',name(ac)+'把球撥給'+name(rec));
+      const targets=[[ac,P(492,11)],[dc,P(468,66)],[dd,P(515,25)],[dw,P(460,113)],[rec,quick?P(466,77):P(416,-20)]];
+      if(!quick)targets.push([aw,P(490,135)]);
+      event('drawMove',name(ac)+'切向門前，'+name(dd)+'守住內側，'+name(rec)+(quick?'從邊線切入快射':'沿藍線橫移找射門線'));
+      skate(ticks(.76),targets,null,null,rec);
+      const aim=P(549,quick?-19:18),steps=Math.max(3,ticks(dist(point,aim)/510));
+      const g=keeperPlan(point,aim,510,keeper,at(),steps,dt,'低球');
+      Object.assign(g,{second:true,shooter:name(rec),profile:skills[rec.id]||'均衡',pace:'爭球後射門',speed:510,last:at()+steps,status:g.outcome});
+      run.shots.push(g);
+      event('drawShot',name(rec)+'低射');
+      const origin=point;
+      for(let j=1;j<=steps;j++){
+       const prev=point;point=mix(origin,g.saved?[g.x,g.cross]:aim,j/steps);push(point);
+       const hit=D.find(p=>rankLane(prev,point,spots[p.id])<15);
+       if(hit){g.status='封堵';g.last=at();event('blocked',name(hit)+'封堵射門');break}
+       if(j===steps)event(g.saved?'rushSave':'rushGoal',g.saved?'門將擋下低射':name(rec)+'射門進球');
+      }
+      draw.tip='落球前先約好撥球方向。'+(quick?'邊線隊友先準備好球桿，拿球後趁守方還沒站穩切入。':'接球者沿藍線橫移，讓追防者換角度。')+'門前有人擋住球路時可以再傳。';
+     }else{
+      passTo(dd,[[ac,P(473,63)],[dc,P(464,95)]],'drawWin',name(dc)+'往回撥給'+name(dd));
+      const rec=wide?dw:dc;
+      const targets=[[dd,P(529,43)],[dc,wide?P(438,28):P(427,6)],[dw,P(437,139)],[ac,P(488,94)],[aw,P(443,99)]];
+      event('drawMove',name(ac)+'上前逼搶，'+name(dw)+'拉向邊線，'+name(dc)+'回到中路接應');
+      skate(ticks(1.14),targets,null,null,dd);
+      passTo(rec,[[ac,P(496,91)],[ad,P(390,63)]],'drawPass',name(dd)+(wide?'往邊線傳給':'短傳中路給')+name(rec));
+      skate(ticks(.88),[[rec,P(352,wide?119:9)],[ad,P(361,62)],[ac,P(419,79)]],null,null,rec);
+      event('drawExit',name(rec)+'控球越過藍線，防守出區');
+      draw.tip='先把球撥向身後的隊友，再拉開兩個接應點。'+(wide?'中路有人追時，沿邊傳能避開門前危險區。':'先看中路有沒有對手的球桿，通道打開再短傳，否則走邊線。');
+     }
+    }
     let last=shootNet(mate,loc(549,tip?-18:18),510,{y:g.startY+g.side*g.move,elapsed:(at()-g.last)*dt},true);
     if(!last.saved)return;
     const mode=drill.battle||'自動';
@@ -634,7 +707,8 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
       if(cover){
        net.freeze=at();net.hand=[last.x,hand];
        event('freeze','門將用手套壓住冰球，停止爭搶');
-       for(let k=0;k<ticks(.35);k++)push(point);
+       for(let k=0;k<ticks(.65);k++)push(point);
+       faceOff();
        return;
       }
       const a=dist(spots[forward.id],point),d=dist(spots[def.id],point);

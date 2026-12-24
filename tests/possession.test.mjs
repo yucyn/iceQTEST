@@ -153,4 +153,16 @@ for(const reverse of [false,true]){
   if(end==='freeze')assert.ok(r.path.slice(net.freeze).every(pt=>pt===r.path[net.freeze]));
   assert.ok(['rushGoal','relief','freeze'].includes(end));
  }
+
+ for(const dot of ['上側','下側'])for(const draw of ['攻方回傳藍線','攻方側翼快射','守方沿邊出區','守方中路短傳']){
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'標準',rebound:'往下側',outlet:'沿邊',drill:{size:'三打二',mark:'逼持球者',play:'等接應',chase:'全速回追',zone:'門前掩護',tip:'近身改向',box:'追球',battle:'門將壓球',draw,dot}});
+  const d=r.breakout.draw;
+  assert.ok(d.start>r.breakout.net.freeze&&d.drop>d.start);
+  assert.equal(d.dot[1]<170,dot==='上側');
+  assert.equal(r.path.length,r.scramble.spots.length);
+  assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
+  assert.equal(r.events.at(-1).kind==='drawExit',draw.startsWith('守方'));
+  assert.equal(r.events.some(e=>e.kind==='drawShot'),draw.startsWith('攻方'));
+  console.log(draw,r.events.at(-1).text);
+ }
 }
