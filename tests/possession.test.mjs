@@ -98,4 +98,14 @@ for(const reverse of [false,true]){
   if(play==='傳球'&&mark==='逼持球者')assert.ok(r.events.some(e=>e.kind==='receive'));
   console.log(reverse,size,mark,play,r.events.at(-1).text);
  }
+
+ for(const size of ['二打一','三打二'])for(const chase of ['一般回追','全速回追','不回追'])for(const play of ['自己射門','等接應']){
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'敏捷',rebound:'往下側',outlet:'沿邊',drill:{size,mark:'逼持球者',play,chase}});
+  const caught=chase==='全速回追'||chase==='一般回追'&&play==='等接應';
+  assert.equal(!!r.breakout.set,caught);
+  assert.equal(r.events.some(e=>e.kind==='cycle'),caught);
+  if(caught)assert.ok(r.events.some(e=>e.kind==='resetShot'));
+  assert.equal(r.path.length,r.scramble.spots.length);
+  assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
+ }
 }
