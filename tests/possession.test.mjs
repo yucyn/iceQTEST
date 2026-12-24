@@ -123,4 +123,20 @@ for(const reverse of [false,true]){
    assert.ok(path.every(([x,y])=>x<549||x>570||Math.abs(y-170)>27));
   }
  }
+
+ for(const size of ['二打一','三打二'])for(const tip of ['近身改向','遠角改向','只掩護','讓開視線'])for(const box of ['守住內側','追球']){
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'標準',rebound:'往下側',outlet:'沿邊',drill:{size,mark:'逼持球者',play:'等接應',chase:'全速回追',zone:'門前掩護',tip,box}});
+  assert.equal(r.path.length,r.scramble.spots.length);
+  assert.ok(r.path.every(pt=>pt.every(Number.isFinite)));
+  const net=r.breakout.net;
+  assert.equal(net.screen,tip!=='讓開視線');
+  assert.equal(!!net.contact,tip.includes('改向'));
+  if(net.contact)assert.deepEqual(r.path[net.contact],net.blade);
+  if(tip==='遠角改向')assert.ok(!net.bounce&&r.events.at(-1).kind==='rushGoal');
+  else {
+   assert.ok(net.bounce);
+   assert.equal(r.events.some(e=>e.kind==='putback'),box==='追球');
+   assert.equal(r.events.at(-1).kind==='secure',box==='守住內側');
+  }
+ }
 }

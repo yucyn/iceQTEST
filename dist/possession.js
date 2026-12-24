@@ -497,7 +497,11 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
      event('screen',name(mate)+'到門前掩護，'+name(safety)+'跟進卡位');
      glide(shooter,1.36);
      timeline.screen=rankLane(point,loc(536,0),spots[mate.id])<13;
-     carrier=loc(511,34);
+     if(drill.tip){
+      carrier=loc(507,drill.tip.includes('改向')?14:38);
+      guard=drill.box==='守住內側'?loc(513,48):loc(472,79);
+      if(drill.tip==='讓開視線')timeline.screen=false;
+     }else carrier=loc(511,34);
      glide(shooter,.26);
     }else{
      event('resetShot',name(receiver)+'往內滑，'+name(three&&weak?press:safety)+'補射門線');
@@ -553,6 +557,59 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
    event('receive',name(shooter)+'接球');
   }
   const power=skills[shooter.id]==='重砲'?805:skills[shooter.id]==='入門'?470:605;
+  if(timeline.zone==='門前掩護'&&drill.tip){
+   const loc=(x,y)=>[X(x),170+side*y];
+   const tip=drill.tip.includes('改向'),box=drill.box==='守住內側';
+   const net=timeline.net={start:at(),id:mate.id,guard:safety.id,screen:timeline.screen,tip};
+   const blade=loc(507,-5),corner=drill.tip==='遠角改向';
+   const speedIn=power*.8;
+   event('finish',name(shooter)+'低射，門將'+(timeline.screen?'視線受阻，較晚看見球':'看清出手，提前封角'));
+   timeline.reason='門前站在球門區外，球桿貼冰。守方先佔球員和球門之間的位置，再找落點。';
+   if(tip){
+    const n=Math.max(3,ticks(dist(point,blade)/speedIn));
+    for(let j=1;j<=n;j++)push(mix(point,blade,j/n));
+    point=blade;net.contact=at();net.blade=blade;
+    event('tip',name(mate)+'用桿面'+drill.tip+'，門將要重新判斷方向');
+    timeline.reason+='用桿面小幅改變角度，不用大力揮桿。';
+   }
+   const shootNet=(p,target,v,recovery,second)=>{
+    const steps=Math.max(3,ticks(dist(point,target)/v));
+    const g=keeperPlan(point,target,v,keeper,at(),steps,dt,'低球',0,recovery);
+    Object.assign(g,{second:true,rush:true,shooter:name(p),profile:skills[p.id]||'均衡',pace:second?'門前補射':drill.tip,speed:Math.round(v),last:at()+steps,status:g.outcome});
+    run.shots.push(g);
+    const end=g.saved?[g.x,g.cross]:target;
+    for(let j=1;j<=steps;j++)push(mix(point,end,j/steps));
+    point=end;
+    event(g.saved?'rushSave':'rushGoal',g.saved?'門將用護腿擋下'+(second?'補射':tip?'改向球':'低射'):name(p)+(second?'補射':tip?'改向射門':'射門')+'進球');
+    return g;
+   };
+   const g=shootNet(tip?mate:shooter,loc(549,tip?(corner?23:9):-11),tip?speedIn*.68:speedIn,
+    timeline.screen?{y:170,elapsed:0}:{y:170-side*5,elapsed:.9},false);
+   if(!g.saved)return;
+   net.bounce=at();
+   const loose=loc(488,tip?35:-33),origin=point;
+   const landing=ticks(.36);
+   const inside=loc(508,tip?29:-27);
+   event('netRace',name(safety)+(box?'先卡住內側':'往球追，讓出內側')+'，'+name(mate)+'找反彈球');
+   for(let j=1;j<=ticks(1.25);j++){
+    point=mix(origin,loose,Math.min(1,j/landing));
+    const protect=box&&j<=landing;
+    spots={...spots,[mate.id]:move(mate,protect?loc(483,8):loose,box?.72:1),
+     [safety.id]:move(safety,protect?inside:loose,box?1.12:.62)};
+    push(point);
+    if(j<landing)continue;
+    const gap=dist(spots[mate.id],point),d=dist(spots[safety.id],point);
+    if(Math.min(d,gap)>16)continue;
+    if(d<=gap||box&&d<17){
+     event('secure',name(safety)+'先控制反彈球，沒有補射');return;
+    }
+    event('putback',name(mate)+'搶到反彈球，趁門將還沒回正補射');
+    for(let k=0;k<ticks(.16);k++)push(point);
+    shootNet(mate,loc(549,tip?-18:18),510,{y:g.startY+g.side*g.move,elapsed:(at()-g.last)*dt},true);
+    return;
+   }
+   event('loose','反彈球仍在爭搶中');return;
+  }
   const aim=[X(549),170-(Math.sign(point[1]-170)||side)*19];
   const n=Math.max(2,ticks(dist(point,aim)/power));
   const g=keeperPlan(point,aim,power,keeper,at(),n,dt,'低球',0,timeline.screen?{y:170,elapsed:.28}:pass&&!timeline.set?{y:170+side*13,elapsed:(at()-timeline.cross.first)*dt}:null);
