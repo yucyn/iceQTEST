@@ -34,7 +34,12 @@ export default {
    if(transition){
     const log=transition[2],success=log.includes('接球出區'),cut=log.includes('攔截');
     const tip=success?'接球者拉開寬度，讓傳球避開壓迫。回防要先保護中路，再由最近的人追持球者。':cut?'對手已經滑進傳球線。出球前先抬頭，看另一側是否有隊友能接應。':'先把球送離門前能減少直接補射的風險，但隊友還沒控制球，不能急著全部往前衝。';
-    if(!answer||/進球|射入|射門得分/.test(answer)||(!success&&/成功出區|成功反攻|帶球進入/.test(answer))||(!cut&&/遭到攔截|被攔截/.test(answer)))answer=tip;
+    const invented=(answer.match(/(?:左後衛|右後衛|中鋒|左翼|右翼|藍 *[ABC]|紅 *[123])/g)||[]).some(role=>!log.replaceAll(' ','').includes(role.replaceAll(' ','')));
+    if(!success||invented||!answer||/進球|射入|射門得分/.test(answer)||(!success&&/成功出區|成功反攻|帶球進入/.test(answer))||(!cut&&/遭到攔截|被攔截/.test(answer)))answer=tip;
+    if(!success){
+     answer=cut?'接球者看起來有空間，但球要先通過防守者。重播時，先看對手滑進傳球線的時機，再試另一條出區路線。':log.includes('接應未到')?'球比隊友更早到。等隊友轉身、球桿準備好再出球。':tip;
+     lines.splice(0,lines.length,'怎麼判斷傳球線是否安全？','隊友要滑到哪裡接應？','什麼時候應該先解圍？');
+    }
     answer=transition[1]+'｜'+log+'\n'+answer;
    }else if(race){
     const advice=/解圍/.test(race)?'守方先碰到球，把球送往側邊，攻方就失去直接補射的機會。補位的人先留在門前，別一起追球。':
