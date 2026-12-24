@@ -162,7 +162,7 @@ function clearCoach(){
 }
 $('#clear').onclick=clearCoach;
 ask.onfocus=pause;
-const coachEndpoint='';
+const coachEndpoint='https://courtiq-ice-coach.courtiq-ice-lab.workers.dev';
 if(!coachEndpoint){
  $('#localOnly').checked=true;
  $('#localOnly').disabled=true;
