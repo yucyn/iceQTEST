@@ -25,3 +25,7 @@ svg.comparing>:is(#players,#puck,#opponents,#trails,#connections,#future,.beginn
 .compareRink .reaction{line-height:1.65;border-left:3px solid #1b7567;padding:6px 9px;background:white;margin:6px 0}
 .compareRink .keyFrame{width:100%}
 .compareRink .reaction{white-space:pre-line}
+.eventList>div{border-left:4px solid #00717a;padding:6px 8px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:#fff;margin:6px 0}
+.eventList>div+div{border-color:#c64c19}
+#courseCoach .compareRink .eventList button,#coach .compareRink .eventList button{font-size:13px;text-align:left;min-height:36px;white-space:normal}
+#courseCoach .compareRink .eventList button.reached,#coach .compareRink .eventList button.reached{background:#e0efec}
