@@ -158,7 +158,7 @@ units.forEach((name,i)=>$('nav').append(button('0'+(i+1)+'　'+name,()=>lesson(i
 const coachForm=$('#coach'), ask=$('#ask'), log=$('#chat');
 let conversation=0, previous='';
 function clearCoach(){
- conversation++;previous='';log.replaceChildren();ask.value='';
+ recommend.clear();conversation++;previous='';log.replaceChildren();ask.value='';
  $('#send').disabled=false;
 }
 $('#clear').onclick=clearCoach;
@@ -169,7 +169,7 @@ if(!coachEndpoint){
  $('#localOnly').disabled=true;
  $('#privacy').textContent='Cloudflare AI 尚未啟用，目前使用本機教材。';
 }
-$('#localOnly').onchange=()=>{
+$('#localOnly').onchange=()=>{recommend.clear();
  previous='';
  $('#privacy').hidden=$('#localOnly').checked;
 };
@@ -189,7 +189,7 @@ coachForm.onsubmit=async event=>{
  const id=conversation,p=play(),blue=p===plays[0]?2:3;
  const positions=p.paths.map((path,i)=>{
   const name=i===p.paths.length-1?'球':i<blue?'藍'+'ABC'[i]:'紅'+(i-blue+1);
-  return name+point(wrong&&p.bad[i]||path,elapsed/2000).map(Math.round).join(',');
+  return name+'在'+rinkSpot(...point(wrong&&p.bad[i]||path,elapsed/2000));
  });
  const label=(court?'籃球':'冰球')+' · '+(elapsed/1000).toFixed(1)+' 秒 · '+(locked?'預判':wrong?'錯誤示範':'正確示範');
  const scene=[p.title,label,positions.join(' '),locked?p.quiz[0]+' 未答':$('#note').textContent,
@@ -207,15 +207,15 @@ coachForm.onsubmit=async event=>{
   if(id!==conversation)return;
   if(response.status===429)throw new Error('limit');
   if(!response.ok)throw new Error();
-  const {answer}=await response.json();
+  const {answer,followups}=await response.json();
   if(id!==conversation)return;
   if(!answer)throw new Error();
   reply.firstChild.textContent='AI 教練 · Cloudflare';
-  reply.lastChild.textContent=answer;
+  reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);
   previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
  }catch(e){
   if(id!==conversation)return;
-  reply.firstChild.textContent='本機教材提示（AI 暫時無法使用）';
+  recommend.clear();reply.firstChild.textContent='本機教材提示（AI 暫時無法使用）';
   reply.lastChild.textContent=fallback;
   previous='';
  }finally{
