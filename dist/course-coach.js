@@ -46,6 +46,7 @@ export function mountCoach(state,pause){
  const ask=find('textarea'),log=find('div'),local=find('input'),send=find('[type=submit]');
  const recommend=mountQuickQuestions(find('form'),pause);
 
+ log.requestCoach=options=>fetch(endpoint,options);
  const map=mountCoachMap(document.getElementById('rink'),log,()=>{
   const l=LESSON;
   const players=[...ROLE_IDS,...Object.keys(l.opponents)].map(id=>{
@@ -94,7 +95,7 @@ export function mountCoach(state,pause){
   const request=new AbortController();active=request;send.disabled=true;
   const timer=setTimeout(()=>request.abort(),23000);
   try{
-   const response=await fetch(endpoint,{method:'POST',credentials:'omit',signal:request.signal,
+   const response=await log.requestCoach({method:'POST',credentials:'omit',signal:request.signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:trial?(trial.scene+'｜'+scene).slice(0,850):scene,question,previous})});
    if(!response.ok)throw Error();
    const {answer,followups}=await response.json();

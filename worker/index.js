@@ -12,6 +12,14 @@ export default {
    if(!success)return fail(429);
    const {question,scene,previous=''}=await request.json();
    if(typeof question!=='string'||!question.trim()||question.length>300||typeof scene!=='string'||scene.length>850||typeof previous!=='string'||previous.length>700)return fail(400);
+   if(scene.startsWith('十球挑戰｜')){
+    const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:280,temperature:0.2,messages:[
+     {role:'system',content:'你是台灣冰球爭球教練。依十球統計，用繁體中文給初學者兩句練習建議。第一句指出數據支持的弱點或優勢，第二句給具體練法與下輪目標。提前和超時不計入反應平均、方向勝率。方向不足兩球不要比較優劣。沒有有效出手就先練等待落球。不要猜動作或因果，不重算成績，不重述數字，不加標題。'},
+     {role:'user',content:scene}
+    ]});
+    const answer=result.response?.trim();
+    return answer?Response.json({answer},{headers}):fail(503);
+   }
    const pair=scene.startsWith('走位對照')&&scene.match(/原走位模擬：([^。]{1,300})。假設走位模擬：([^。]{1,300})。/);
    const events=pair?[pair[1],pair[2]].map(line=>line.split('，').map(x=>x.replace(/^[0-9.]+秒/,'')).join('，')):[];
    const goalie=pair&&scene.match(/門將分析【([^】]{1,170})】原路線【([^】]{1,170})】/);

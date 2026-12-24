@@ -205,7 +205,7 @@ coachForm.onsubmit=async event=>{
  const reply=line('AI 教練','正在看這一球…');
  $('#send').disabled=true;ask.value='';
  try{
-  const response=await fetch(coachEndpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+  const response=await log.requestCoach({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({question,scene:trial?(trial.scene+'｜'+scene).slice(0,850):scene,previous}),signal:AbortSignal.timeout(23000)});
   if(id!==conversation)return;
   if(response.status===429)throw new Error('limit');
@@ -227,7 +227,8 @@ coachForm.onsubmit=async event=>{
 };
 
 
-const coachMap=mountCoachMap($('svg'),log,()=>{
+log.requestCoach=options=>fetch(coachEndpoint,options);
+ const coachMap=mountCoachMap($('svg'),log,()=>{
  const p=play(),blue=p===plays[0]?2:3;
  const players=p.paths.slice(0,-1).map((path,i)=>{
   const opp=i>=blue,id=opp?String(i-blue+1):'ABC'[i];
