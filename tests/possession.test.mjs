@@ -32,3 +32,23 @@ assert.notEqual(shot('敏捷','一般','下角').action,shot('敏捷','一般','
 assert.equal(shot('標準','輕推','正中').action,'正面蝶式封擋');
 assert.notEqual(shot('標準','輕推','上角','均衡',60).startY,170);
 console.log('PASS: shot speed, shooter power, reaction, direction, butterfly and angle');
+const {keeperPlan,puckHeight,frontView}=Function(readFileSync('dist/possession.js','utf8')+';return {keeperPlan,puckHeight,frontView}')();
+for(const right of [true,false])for(const aim of [151,189])for(const loft of ['貼冰','低球','半高球','高球']){
+ const g=keeperPlan([right?380:220,170],[right?549:51,aim],420,'敏捷',0,10,.05,loft);
+ assert.equal(puckHeight(g,0),0);
+ assert.equal(puckHeight(g,1),g.height);
+ assert.equal(g.saved,true);
+ assert.equal(g.gear,['貼冰','低球'].includes(loft)?'護腿':(aim>170)===right?'手套':'擋板');
+ for(let i=0;i<=10;i++)assert.doesNotMatch(frontView({...g,status:g.outcome},i).svg,/NaN|undefined/);
+}
+const plan=(loft,extra=0)=>keeperPlan([380,170],[549,189],650,'標準',0,6,.05,loft,extra);
+assert.equal(plan('高球',25).miss,true);
+assert.equal(plan('高球').saved,false);
+assert.equal(plan('低球').z<plan('高球').z,true);
+const heightTrial=loft=>{
+ const pos={A:[190,170],O:[465,170]};
+ return run({frames:Array.from({length:61},()=>({before:pos,after:pos})),players:[{id:'A',label:'A'},{id:'O',label:'O',opp:true}],start:0,end:3,initial:pos.A,action:'shot',aim:'正中',branch:'after',loft});
+};
+assert.ok(heightTrial('低球').events.some(e=>e.kind==='block'));
+assert.ok(!heightTrial('高球').events.some(e=>e.kind==='block'));
+console.log('PASS: loft, crossbar, mirrored glove/blocker, pads, high shot clears lane');

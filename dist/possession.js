@@ -1,5 +1,5 @@
 // Both branches use identical rink units, action timing and contact rules.
-function simulatePossession({frames,players,start,end,initial,reference,branch,action='auto',aim='auto',skills={},keeper='標準',pace='一般'}){
+function simulatePossession({frames,players,start,end,initial,reference,branch,action='auto',aim='auto',skills={},keeper='標準',pace='一般',loft='貼冰'}){
  const n=frames.length-1,dt=(end-start)/n;
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const mix=(a,b,u)=>a.map((x,j)=>x+(b[j]-x)*u);
@@ -38,9 +38,9 @@ function simulatePossession({frames,players,start,end,initial,reference,branch,a
    const angle=Math.abs(pos[1]-170)/Math.max(20,range);
    const error=(profile(p)==="精準"?.45:profile(p)==="入門"?1.35:1)*((pressure<43?11:0)+(angle>1.2?14:0)+(range>335?10:0))+(profile(p)==="重砲"?3:profile(p)==="入門"?5:0);
    const y=170+side*((aim==='正中'?0:19)+error);
-   record('shot',label(p)+'射門'+(pressure<43?'（受到壓迫）':angle>1.2?'（角度小）':''));
+   record('shot',label(p)+'打'+loft+'射門'+(pressure<43?'（受到壓迫）':angle>1.2?'（角度小）':''));
    launch(p,[goal,y],'shot');
-   const plan=keeperPlan(pos,flight.to,power(p),keeper,i,flight.steps,dt);
+   const plan=keeperPlan(pos,flight.to,power(p),keeper,i,flight.steps,dt,loft,error*1.3);
    plan.shooter=label(p);plan.profile=profile(p);plan.pace=pace;plan.speed=Math.round(power(p));
    plan.last=i+flight.steps;plan.status='途中';
    flight.plan=plan;shots.push(plan);acted=true;return;
@@ -62,7 +62,13 @@ function simulatePossession({frames,players,start,end,initial,reference,branch,a
   const u=Math.min(1,(i-f.first)/f.steps);
   pos=mix(f.from,f.to,u);
   const foes=players.filter(q=>q.opp!==f.p.opp);
-  const hit=foes.filter(q=>lane(where(q),old,pos)<(f.type==='shot'?17:22)+(profile(q)==='防守型'?4:0))
+  const hit=foes.filter(q=>{
+   if(f.type==='shot'){
+    const defender=where(q);
+    const along=Math.min(u,Math.max((i-f.first-1)/f.steps,dist(f.from,defender)/Math.max(.01,dist(f.from,f.to))));
+    if(puckHeight(f.plan,along)>(profile(q)==='防守型'?94:73))return false;
+   }
+   return lane(where(q),old,pos)<(f.type==='shot'?17:22)+(profile(q)==='防守型'?4:0)})
    .sort((a,b)=>dist(where(a),old)-dist(where(b),old))[0];
   if(hit&&f.type!=='loose'){
    if(f.type==='pass'&&lane(where(hit),old,pos)<14){
@@ -78,8 +84,8 @@ function simulatePossession({frames,players,start,end,initial,reference,branch,a
   flight=null;
   if(f.type==='shot'){
    const g=f.plan;g.status=g.outcome;
-   if(g.miss)record('miss','射偏，球從門柱外滑過');
-   else if(g.saved){pos=[g.x,g.cross];record('save','守門員'+g.action+'（撲救成功）')}
+   if(g.miss)record('miss','射偏，'+g.reason);
+   else if(g.saved){pos=[g.x,g.cross];record('save','守門員'+g.action+'（'+g.gear+'撲救成功）')}
    else record('goal',label(f.p)+'射向'+g.lane+'（進球）');
    done=true;return;
   }
@@ -113,49 +119,66 @@ function simulatePossession({frames,players,start,end,initial,reference,branch,a
  return {events,path,shots,summary:events.map(e=>e.t+'秒'+e.text).join('，')};
 }
 // Illustrative rink units, not calibrated to a league or a real player.
-function keeperPlan(from,to,speed,level,first,steps,dt){
+// Vertical motion in cm. Aim is the intended height at the goal line.
+function puckHeight(g,u){
+ if(!g.height)return 0;
+ const t=Math.max(0,Math.min(1,u));
+ return g.height*t+490*g.flightTime*g.flightTime*t*(1-t);
+}
+function keeperPlan(from,to,speed,level,first,steps,dt,loft='貼冰',liftError=0){
  const sign=to[0]>300?-1:1;
- const range=Math.abs(to[0]-from[0]);
- const depth=Math.min(13,range*.24);
+ const range=Math.max(.001,Math.abs(to[0]-from[0]));
+ const depth=Math.min(13,range*.24),fraction=1-depth/range;
  const angle=Math.atan2(from[1]-170,range);
  const startY=170+Math.sin(angle)*(level==='敏捷'?18:level==='入門'?9:14);
  const cross=to[1]+(from[1]-to[1])*depth/range;
  const delay=level==='敏捷'?.11:level==='入門'?.29:.20;
  const slide=level==='敏捷'?104:level==='入門'?53:74;
- const seconds=Math.hypot(to[0]-from[0],to[1]-from[1])/speed*(1-depth/range);
- const window=Math.max(0,seconds-delay);
+ const flightTime=Math.hypot(to[0]-from[0],to[1]-from[1])/speed;
+ const height=({貼冰:0,低球:18,半高球:65,高球:103}[loft]||0)+(loft==='高球'?liftError:0);
+ const z=puckHeight({height,flightTime},fraction);
+ const seconds=flightTime*fraction,window=Math.max(0,seconds-delay);
  const delta=cross-startY,side=Math.sign(delta);
  const reach=Math.min(12,slide*window);
  const stretch=Math.min(8,window*44);
- const move=Math.min(reach,Math.abs(delta));
- const span=10+stretch;
- const miss=Math.abs(to[1]-170)>27;
- const saved=!miss&&Math.abs(delta)<=move+span;
+ const move=Math.abs(to[1]-170)>27||height>122?0:Math.min(reach,Math.abs(delta),z>37?Math.max(0,Math.abs(delta)-10):12);
+ const high=z>37;
+ const glove=side*sign<0;
+ const hand=glove?'手套':'擋板';
+ const handRange=Math.min(23,10+window*(glove?70:62));
+ const handHeight=Math.min(129,83+window*205);
+ const gap=Math.abs(delta)-move;
+ const body=gap<=6&&z<=117;
+ const miss=Math.abs(to[1]-170)>27||height>122;
+ const saved=!miss&&(high?(body||(gap<=handRange&&z<=handHeight)):gap<=10+stretch);
  const sideName=side<0?'上':'下';
- const action=window===0?'原位封角':Math.abs(delta)<7?'正面蝶式封擋':Math.abs(delta)>19?'向'+sideName+'側伸腿撲救':'向'+sideName+'側橫移擋球';
+ const action=miss?'守住門柱':high?(body?'胸前封擋':(window?'伸出':'原位舉起')+hand):
+  window===0?'原位封角':Math.abs(delta)<7?'正面蝶式封擋':Math.abs(delta)>19?'向'+sideName+'側伸腿撲救':'向'+sideName+'側橫移擋球';
+ const gear=high?(body?'胸甲':hand):'護腿';
  const outcome=miss?'射偏':saved?'撲救成功':'進球';
  const angleText=Math.abs(angle)<.22?'正面':from[1]<170?'上側斜角':'下側斜角';
- const reason=miss?'落點在門柱外':saved?(Math.abs(delta)<=10?'原站位已擋住球路': '有時間橫移，伸出的護具碰到球'):
-  window===0?'球在門將起動前就到了':window<.12?'反應後剩下的橫移時間太短':'落點超過橫移和伸腿範圍';
+ const reason=miss?(height>122?'球高過橫樑':'球滑出門柱外'):saved?
+  (body&&high?'球落在胸甲範圍':high?hand+'趕上了球的高度和方向':Math.abs(delta)<=10?'護腿已封住低處':'橫移後護腿碰到球'):
+  high&&z>handHeight?'球高過'+hand+'能到的位置':window===0?'門將還來不及移動':'落點超過'+gear+'的橫向範圍';
  const lane=to[1]<165?'上側':to[1]>175?'下側':'中間';
- const description=angleText+'射向'+lane+'，'+level+'門將'+action+'。'+reason+'，'+outcome+'。';
+ const description=angleText+'朝畫面'+lane+'打'+loft+'，到門將面前時離冰約'+Math.round(z)+'公分。'+level+'門將'+action+'，'+reason+'，'+outcome+'。';
  return {first,steps,sign,x:to[0]+sign*depth,startY,cross,seconds,delay,side,move,stretch,saved,miss,action,reason,description,angleText,lane,outcome,
-  fraction:1-depth/range};
+  fraction,height,flightTime,z,loft,gear,high,handRange,handHeight,fromY:from[1],toY:to[1]};
 }
-
 // Top-down goalie. The stick, leg pads, gloves and mask share the collision plane.
 function drawKeeper(g,frame){
  const {first,steps,seconds,delay,startY,side,move,stretch,x,sign}=g;
  const u=Math.max(0,Math.min(1,(frame-first)/steps/g.fraction));
  const k=seconds>delay?Math.max(0,(seconds*u-delay)/(seconds-delay)):0;
  const y=startY+side*move*k;
- const drop=Math.min(1,k*2);
+ const drop=g.high||g.miss?0:Math.min(1,k*2);
  const pad=s=>{
-  const extent=9+drop+(side===s?stretch*k:0);
+  const arm=g.high&&!g.miss&&side===s?7+Math.min(g.handRange-7,Math.abs(g.cross-g.startY))*k:7+drop*2;
+  const extent=9+drop+(!g.high&&!g.miss&&side===s?stretch*k:0);
   return '<path d="M-4 '+(s*2)+' L'+(-8+drop*7)+' '+(s*extent)+'" stroke="#23394d" stroke-width="7"/>'+
    '<path d="M-4 '+(s*2)+' L'+(-8+drop*7)+' '+(s*extent)+'" stroke="white" stroke-width="5"/>'+
-   '<path d="M2 '+(s*4)+' L7 '+(s*(7+drop*2))+'" stroke="#284b6d" stroke-width="4"/>'+
-   '<circle cx="7" cy="'+(s*(7+drop*2))+'" r="'+(s===-sign?3.4:2.7)+'" fill="#f8f6dd" stroke="#283649"/>';
+   '<path d="M2 '+(s*4)+' L7 '+(s*arm)+'" stroke="#284b6d" stroke-width="4"/>'+
+   '<circle cx="7" cy="'+(s*arm)+'" r="'+(s===-sign?3.4:2.7)+'" fill="#f8f6dd" stroke="#283649"/>';
  };
  return '<g class="keeper" transform="translate('+x+' '+y+') scale('+sign+' 1)" stroke-linecap="round">'+
   '<ellipse rx="8" ry="10" fill="#335d77" stroke="white"/>'+pad(-1)+pad(1)+
@@ -164,8 +187,55 @@ function drawKeeper(g,frame){
 }
 function shotExplanation(g){
  if(!g)return '本段沒有射門';
- if(g.status==='封堵')return g.shooter+'的射門先被球員封堵，門將沒有接觸球。';
+ if(g.status==='封堵')return g.shooter+'的'+g.loft+'射門先被球員封堵，門將沒有接觸球。';
  if(g.status==='途中')return '球仍在飛行，尚未判定結果。';
- return g.shooter+'（'+g.profile+'）'+g.pace+'，'+g.description+'球到門前約 '+g.seconds.toFixed(2)+' 秒，門將反應設定 '+g.delay.toFixed(2)+' 秒。';
+ return g.shooter+'（'+g.profile+'）'+(g.pace==='一般'?'一般球速':g.pace)+'，'+g.description+'球到門前約 '+g.seconds.toFixed(2)+' 秒，門將反應設定 '+g.delay.toFixed(2)+' 秒。';
+}
+
+
+// Shooter's view. Mirror the lateral axis for shots at the left net.
+function frontView(g,frame){
+ const limit=g.status==='封堵'?(g.last-g.first)/g.steps:g.saved?g.fraction:1;
+ const u=Math.min(limit,Math.max(0,(frame-g.first)/g.steps));
+ const t=Math.min(1,u/g.fraction),k=g.seconds>g.delay?Math.max(0,(t*g.seconds-g.delay)/(g.seconds-g.delay)):0;
+ const xOf=y=>200-g.sign*(y-170)*4;
+ const cx=xOf(g.startY+g.side*g.move*k);
+ const z=puckHeight(g,u);
+ const drop=g.high||g.miss?0:Math.min(1,2*k);
+ const at=v=>[xOf(g.fromY+(g.toY-g.fromY)*v),184-puckHeight(g,v)*1.15];
+ const [x,y]=at(u),face=67+drop*28;
+ const hit=g.status==='撲救成功'&&u>=g.fraction;
+ const glow=hit?'#f5af29':'#fafcfa';
+ function limb(d){
+  const active=g.high&&!g.miss&&g.gear===(d>0?'手套':'擋板');
+  const reach=active?Math.min(g.handRange*4,Math.abs(xOf(g.cross)-xOf(g.startY+g.side*g.move))):43;
+  const hx=d*(43+(reach-43)*k);
+  const hy=active?103+(184-Math.min(g.handHeight,g.z)*1.15-103)*k:105+drop*23;
+  const leg=d*(24+drop*11+(!g.high&&d===-g.side*g.sign?g.stretch*4*k:0));
+  const hand=active?glow:'#fafcfa';
+  return `<path d="M${d*15} 128 L${d*23} 149 L${leg} 174" stroke="#15394f" stroke-width="22" fill="none"/>
+   <path d="M${d*13} ${142+drop*21} L${leg} 173" stroke="#203c51" stroke-width="26"/>
+   <path d="M${d*13} ${142+drop*21} L${leg} 173" stroke="${g.gear==='護腿'?glow:'#fff'}" stroke-width="21"/>
+   <path d="M${d*13} ${142+drop*21} L${leg} 173" stroke="#75b5bd" stroke-width="5" stroke-dasharray="4 6"/>
+   <path d="M${d*20} ${face+21} L${d*34} ${face+41} L${hx} ${hy}" fill="none" stroke="#164d62" stroke-width="18"/>
+   <g transform="translate(${hx} ${hy})" stroke="#143346" stroke-width="2.4">${d>0?
+    '<path d="M-14 6 Q-20 -18 0 -18 Q21 -18 15 2 L5 16 L-10 13Z" fill="'+hand+'"/><path d="M-6 -9L9 6M8 -9L-6 6" stroke="#29817e"/>':
+    '<path d="M0 0 L17 '+(179-hy)+' h32" fill="none" stroke-width="5"/><rect x="-13" y="-18" width="26" height="36" rx="4" fill="'+hand+'"/><path d="M-8 -8H8M-8 8H8" stroke="#29817e"/>'}</g>`;
+ }
+ const path=Array.from({length:21},(_,i)=>at(Math.max(0,u-.36*(1-i/20))).join(',')).join(' ');
+ const svg=`<rect width="400" height="216" fill="#e8f4f7"/><rect x="92" y="44" width="216" height="140" fill="#fff"/>
+ <path d="${Array.from({length:17},(_,i)=>'M'+(104+i*12)+' 44v140').join('')+Array.from({length:11},(_,i)=>'M92 '+(56+i*12)+'h216').join('')}" stroke="#d3e0e4"/>
+ <path d="M92 184V44H308V184" fill="none" stroke="#c14341" stroke-width="7" stroke-linejoin="round"/>
+ <path d="M0 186H400" stroke="#a6cdd6" stroke-width="3"/>
+ <g fill="#315568" font-size="17" font-weight="700" text-anchor="middle"><text x="98" y="25">擋板側</text><text x="302" y="25">手套側</text></g>
+ <g transform="translate(${cx} 0)" stroke-linecap="round">
+ <ellipse cy="183" rx="66" ry="7" fill="#20464c24"/>
+ <path d="M-25 ${face+16}H25L21 141H-21Z" fill="${g.gear==='胸甲'&&hit?glow:'#166176'}" stroke="#163752" stroke-width="3"/>
+ <path d="M-21 ${face+37}h42" stroke="#94e4d3" stroke-width="8"/>
+ ${limb(-1)}${limb(1)}
+ <g transform="translate(0 ${face})"><rect x="-16" y="-18" width="32" height="38" rx="12" fill="#f7c15c" stroke="#19354c" stroke-width="3"/><rect x="-12" y="-5" width="24" height="18" rx="6" fill="#203747"/><path d="M-6 -4V12M0 -4V12M6 -4V12M-11 3H11M-10 8H10" stroke="white" stroke-width="1.4"/></g></g>
+ ${frame>=g.first?'<ellipse cx="'+x+'" cy="185" rx="11" ry="3" fill="#13262b38"/><polyline points="'+path+'" fill="none" stroke="#e17327" stroke-width="4" stroke-dasharray="6 4"/><circle cx="'+x+'" cy="'+y+'" r="7" stroke="white" stroke-width="2" fill="#101f28"/>':''}
+ `;
+ return {svg,height:Math.round(z)};
 }
 
