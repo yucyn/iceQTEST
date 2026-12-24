@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {bank,plan,assess,puck,point} from '../dist/daily.js';
+import {COURSES,activateLesson} from '../dist/lesson.js';
+import {puck as original} from '../dist/engine.js';
+assert.equal(bank.length,COURSES.reduce((count,c)=>count+c.cases.length,0)+7);
+assert.equal(new Set(bank.map(x=>x.uid)).size,bank.length);
+assert.equal(bank[12].l.number,'07');
+assert.equal(bank[16].l.number,'08');
+for(const [idx,b] of bank.entries()){
+ const {l}=b;
+ assert.equal(plan([],'自動',b.uid).tasks[0].idx,idx);
+ if(!b.focus)activateLesson(l.id,l.caseId);
+ for(let t=0;t<=l.predictionTime;t+=.1){
+  const p=puck(l,t);
+  assert.ok(Number.isFinite(p.x+p.y),b.uid);
+  if(!b.focus)assert.ok(Math.hypot(p.x-original(t).x,p.y-original(t).y)<.01,b.uid);
+  for(const id of Object.keys(l.roles)){
+   const q=point(l,id,t);
+   assert.ok(Number.isFinite(q.x+q.y)&&l.roles[id].why&&l.roles[id].prediction,b.uid);
+  }
+ }
+}
+const history=[],seen=new Set();
+for(let i=0;i<60&&!assess(history).complete;i++){
+ const run=plan(history,'自動');seen.add(run.rank);
+ assert.equal(run.tasks.length,3);
+ assert.equal(new Set(run.tasks.map(x=>x.idx)).size,3);
+ if(i===1)assert.ok(run.tasks[0].weak&&run.tasks[0].idx===history[0].idx);
+ for(const task of run.tasks)history.push({...task,ok:history.length>0});
+}
+assert.equal(seen.size,3);
+assert.ok(assess(history).complete);
+assert.equal(new Set(history.map(r=>r.uid)).size,bank.length);
+console.log('PASS',bank.length,assess(history).stages.map(s=>s.total),history.length/3);
