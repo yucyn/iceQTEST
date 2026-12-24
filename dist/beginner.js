@@ -116,7 +116,7 @@ function button(label,fn){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;
 }
 function lesson(n,r=0){
- unit=n;round=r;court=false;locked=n===4;attempted=false;
+ clearCoach();unit=n;round=r;court=false;locked=n===4;attempted=false;
  if(n!==4||!r)score=0;
  const p=play(), choices=$('#choices'),next=$('#next'), answer=$('#answer');
  [...$('nav').children].forEach((b,i)=>setPressed(b,i===unit));
@@ -151,4 +151,58 @@ function lesson(n,r=0){
  demo(false,false);
 }
 units.forEach((name,i)=>$('nav').append(button('0'+(i+1)+'　'+name,()=>lesson(i))));
+
+
+// Capture the same interpolated positions as the SVG at submission time.
+const coachForm=$('#coach'), ask=$('#ask'), log=$('#chat');
+let conversation=0, previous='';
+function clearCoach(){
+ conversation++;previous='';log.replaceChildren();ask.value='';
+ $('#send').disabled=false;
+}
+$('#clear').onclick=clearCoach;
+ask.onfocus=pause;
+function line(label,value){
+ const item=document.createElement('p');
+ const title=document.createElement('strong');
+ title.textContent=label;
+ item.append(title,document.createElement('br'),value);
+ log.append(item);return item;
+}
+coachForm.onsubmit=async event=>{
+ event.preventDefault();
+ const question=ask.value.trim();
+ if(!question||$('#send').disabled)return;
+ pause();
+ const id=conversation,p=play(),blue=p===plays[0]?2:3;
+ const positions=p.paths.map((path,i)=>{
+  const name=i===p.paths.length-1?'球':i<blue?'藍'+'ABC'[i]:'紅'+(i-blue+1);
+  return name+point(wrong&&p.bad[i]||path,elapsed/2000).map(Math.round).join(',');
+ });
+ const label=(court?'籃球':'冰球')+' · '+(elapsed/1000).toFixed(1)+' 秒 · '+(locked?'預判':wrong?'錯誤示範':'正確示範');
+ const scene=[p.title,label,positions.join(' '),locked?p.quiz[0]+' 未答':$('#note').textContent,
+  locked?'':wrong?p.error:p.intro].join('｜');
+ line(label,question);
+ const reply=line('AI 教練','正在看這一球…');
+ $('#send').disabled=true;ask.value='';
+ try{
+  const response=await fetch('/api/coach',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({question,scene,previous}),signal:AbortSignal.timeout(23000)});
+  if(id!==conversation)return;
+  if(response.status===429)throw new Error('limit');
+  if(!response.ok)throw new Error();
+  const {answer}=await response.json();
+  if(id!==conversation)return;
+  if(!answer)throw new Error();
+  reply.lastChild.textContent=answer;
+  previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
+ }catch(e){
+  if(id!==conversation)return;
+  reply.lastChild.textContent=e.message==='limit'?'提問太快了，請稍等一分鐘再試。':'AI 暫時無法回覆。先看本課提示：'+(locked?'看看哪裡有空間。':p.cue)+' 稍後可重新送出。';
+  if(!ask.value)ask.value=question;
+ }finally{
+  if(id===conversation){$('#send').disabled=false;log.scrollTop=log.scrollHeight}
+ }
+};
+
 lesson(0);

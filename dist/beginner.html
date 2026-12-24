@@ -26,6 +26,14 @@ small,summary{color:#346862;font-weight:650}summary{cursor:pointer}
 details{border-top:1px solid #dde7e5;padding-top:14px;margin-top:15px}
 footer{margin:16px 0;color:#59726f;font-size:13px}
 @media(max-width:800px){section{grid-template-columns:1fr}article,aside{padding:12px}.row{gap:4px}button,select{padding:9px 7px}h1{margin:10px 0}}
+#coach{border-top:1px solid #dae7df;padding-top:10px}
+#chat{max-height:240px;overflow:auto;overflow-wrap:anywhere;white-space:pre-line}
+#chat p{background:#eef7f6;padding:10px;border-radius:10px}
+#chat p:nth-child(odd){background:#f5f5ee;margin-left:10%}
+#ask{width:100%;font:inherit;border:1px solid #a6c8c1;border-radius:10px;padding:10px;resize:vertical}
+#send{background:#115c54;color:white;min-width:92px}
+#send:disabled{opacity:.55}
+#coach small{font-size:12px;font-weight:400}
 </style>
 <header><div><strong>CourtIQ Ice　／　跑位學習室</strong><a href="index.html">返回練習版 ↗</a></div></header>
 <main><h1>初學者戰術教學模式</h1><nav aria-label="選擇單元"></nav>
@@ -35,6 +43,12 @@ footer{margin:16px 0;color:#59726f;font-size:13px}
 <div class="row"><button id="play">播放</button><button id="reset">歸零</button><input type="range" min="0" max="6000" value="0" aria-label="動畫時間"><select aria-label="速度"><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1" selected>1 倍</option></select></div>
 <small>藍隊攻右 →　← 紅隊攻左　● 球　｜　<span id="time"></span></small>
 <div id="note"></div>
+<form id="coach">
+<div class="row"><label for="ask"><strong>問 AI 教練</strong> · 點一下暫停提問</label><button type="button" id="clear">清除</button></div>
+<div id="chat" role="log" aria-live="polite"></div>
+<textarea id="ask" maxlength="300" rows="2" required placeholder="例如，為什麼 A 傳完球還要往前滑？"></textarea>
+<div class="row"><small>送出時會將問題、上一輪問答與動畫位置傳給 AI。請勿填寫個資。回答僅供參考。</small><button id="send">送出提問</button></div>
+</form>
 </article><aside>
 <small id="step"></small><h2></h2><p id="prompt"></p><div id="choices"></div>
 <p role="status" id="answer"></p><button id="next"></button>
