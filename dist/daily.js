@@ -20,7 +20,7 @@ const main=COURSES.flatMap((course,n)=>course.cases.map(s=>({
 const legacy=main.filter(x=>x.n<8&&!(x.n===5&&x.l.caseId==='practice-009'));
 const bank=[...legacy,...main.filter(x=>!legacy.includes(x))];
 for(const [i,k] of [0,1,2,3,1,2,0].entries()){
- const play=globalThis.iceIntroPlays[k],focus=['A','C','B','C'][k];
+ const play=JSON.parse(JSON.stringify(globalThis.iceIntroPlays[k]).replaceAll('紅隊','對方').replaceAll('藍隊','我方')),focus=['A','C','B','C'][k];
  const paths=play.paths.map(path=>[0,1,2,3].map(j=>[j*2,path[j*2]*1000/600,path[j*2+1]*600/340]));
  const roles={},opponents={};
  paths.slice(0,-1).forEach((points,j)=>{
@@ -132,7 +132,7 @@ export function mountDaily(pause,request,offline){
   for(const [rank,s] of a.stages.entries()){
    const row=document.createElement('div');
    row.style.margin='10px 0';
-   row.textContent=levels[rank]+'　'+s.passed+'/'+s.total+' 情境通過　'+(s.complete?'已達標':s.weak?'待複習 '+s.weak+' 題':s.recent.length?'最近答對 '+s.right+'/'+s.recent.length:'尚未練習');
+   row.textContent=levels[rank]+'　'+s.passed+'/'+s.total+' 情境通過　'+(s.complete?'已達標':s.weak?'待複習 '+s.weak+' 題':s.recent.length?'最近答對 '+s.right+'/'+s.recent.length:s.passed?'繼續練習':'尚未練習');
    container.append(row);
   }
   const prev=picker.value;
