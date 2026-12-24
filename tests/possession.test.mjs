@@ -165,4 +165,24 @@ for(const reverse of [false,true]){
   assert.equal(r.events.some(e=>e.kind==='drawShot'),draw.startsWith('攻方'));
   console.log(draw,r.events.at(-1).text);
  }
+
+ const contest=(a={},d={})=>{
+  const base={level:'均衡',time:'準時',dir:'往身後',react:'一般'};
+  const r=run({frames,players,start:0,end:3,initial:points.A,action:'shot',branch:'after',aim:'正中',loft:'低球',pace:'輕推',keeper:'標準',rebound:'往下側',outlet:'沿邊',drill:{size:'三打二',mark:'逼持球者',play:'等接應',chase:'全速回追',zone:'門前掩護',tip:'近身改向',box:'追球',battle:'門將壓球',draw:'能力對決',dot:'下側',attack:{...base,...a},defense:{...base,...d}}});
+  const f=r.breakout.draw;
+  assert.ok(f.hit>=f.drop&&f.control>f.hit);
+  assert.deepEqual(r.path[f.control],r.scramble.spots[f.control][f.holder]);
+  assert.equal(r.events.some(e=>e.kind==='drawShot'),f.atk);
+  assert.equal(r.events.at(-1).kind==='drawExit',!f.atk);
+  console.log(f.cause);
+  return f;
+ };
+ assert.ok(contest({level:'熟練'}).atk);
+ assert.ok(!contest({level:'入門'}).atk);
+ assert.ok(!contest({time:'偏早'}).atk);
+ assert.ok(!contest({time:'偏晚'}).atk);
+ assert.ok(contest({},{time:'偏晚'}).atk);
+ assert.ok(contest({react:'慢'},{time:'偏晚',react:'快'}).overturned);
+ assert.ok(contest({dir:'往邊線'},{time:'偏晚'}).dest[1]>260);
+ assert.equal(contest().first,null);
 }

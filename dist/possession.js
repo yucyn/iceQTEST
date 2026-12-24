@@ -608,7 +608,8 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
     function faceOff(){
      const choice=drill.draw;
      if(!choice||choice==='停在壓球')return;
-     const atk=choice.startsWith('攻方'),wide=choice.includes('沿邊'),quick=choice.includes('快射');
+     const live=choice==='能力對決';
+     let atk=choice.startsWith('攻方'),wide=choice.includes('沿邊'),quick=choice.includes('快射');
      const flank=drill.dot==='上側'?-1:drill.dot==='下側'?1:point[1]<170?-1:1;
      const P=(x,y)=>[X(x),170+flank*y];
      const order=list=>list.slice().sort((a,b)=>{
@@ -626,11 +627,11 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
      point=dot;
      const wait=t=>{for(let i=0;i<ticks(t);i++)push(point)};
      wait(.05);
-     event('lineup','防守區爭球（'+(flank<0?'上側':'下側')+'指定練習）'+choice+'，'+name(ac)+'和'+name(dc)+'對位，'+name(aw)+'靠邊，'+name(dd)+'守門前');
+     event('lineup','防守區爭球（'+(flank<0?'上側':'下側')+(live?'能力對決）':'指定練習）'+choice)+'，'+name(ac)+'和'+name(dc)+'對位，'+name(aw)+'靠邊，'+name(dd)+'守門前');
      wait(1.12);
      draw.drop=at();
      event('drop','落球，雙方下桿');
-     wait(.16);
+     if(!live)wait(.16);
      const skate=(n,targets,from,to,holder)=>{
       for(let j=1;j<=n;j++){
        const next={...spots};
@@ -646,9 +647,57 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
       skate(ticks(dist(point,end)/285),targets,point,end);
       event('drawTake',name(who)+'接到球');
      };
+     if(live){
+      // Compare stick arrival first, then race the two support players to the loose puck.
+      const prepare=(p,c)=>{
+       const level=c.level==='依球員能力'?(skills[p.id]||'均衡'):c.level;
+       const reach=({入門:.24,精準:.08,熟練:.08,防守型:.12}[level]??.16);
+       const touch=reach+({偏早:.19,準時:0,偏晚:.26}[c.time]);
+       return {...c,p,level,touch,delay:({快:.04,一般:.21,慢:.51}[c.react])};
+      };
+      const a=prepare(ac,drill.attack),d=prepare(dc,drill.defense);
+      const tied=Math.abs(a.touch-d.touch)<.001,first=a.touch<d.touch?a:d;
+      const wing=tied?a.dir===d.dir&&a.dir==='往邊線':first.dir==='往邊線';
+      const pull=tied?0:Math.min(22,10+Math.abs(a.touch-d.touch)*40)*(first===a?-1:1);
+      const dest=P((wing?484:467)+pull,wing?133:33);
+      const left=wing?aw:ad,right=wing?dw:dd;
+      const eta=(p,c)=>c.delay+dist(spots[p.id],dest)/speed(p);
+      const ta=eta(left,a),td=eta(right,d);
+      atk=ta<td;
+      quick=wide=wing;
+      const holder=atk?left:right,loser=atk?right:left;
+      const lead=atk?'攻方':'守方';
+      const route=wing?'往邊線':tied?'往內側':first.dir;
+      const touch=tied?'兩邊同時碰球':(first===a?'攻方':'守方')+name(first.p).replace(/^對方/,'')+'先碰球';
+      const timing=c=>c.time==='偏早'?'偏早，得重新調整桿面':c.time;
+      const detail='攻方'+a.level+'、下桿'+timing(a)+'、隊友反應'+a.react+'，守方'+d.level+'、下桿'+timing(d)+'、隊友反應'+d.react;
+      const overturned=!tied&&atk!==(first===a);
+      const why=overturned?'先碰球的一方沒能控住球。':'';
+      draw.cause=detail+'。'+(tied?'雙方下桿速度相同，改看接應位置。':a.time===d.time?'中鋒能力讓下桿速度有差距。':a.level===d.level?'下桿時機決定先後。':'能力和下桿時機一起影響先後。')+touch+'，球'+route+'。'+why+name(holder).replace(/^對方/,'')+(a.delay===d.delay?'到落點所需的滑行時間較短':(atk?a:d).delay<(atk?d:a).delay?'起步較快':'雖然起步較慢，但路線較短')+'，'+lead+'取得球權。';
+      Object.assign(draw,{sticks:[[ac.id,a.touch],[dc.id,d.touch]].map(([id,t])=>({id,frame:draw.drop+ticks(t)})),atk,first:tied?null:first.p.id,holder:holder.id,overturned,dest,ta,td});
+      wait(Math.min(a.touch,d.touch));
+      draw.hit=at();
+      event('drawWin',touch+'，球'+route);
+      const flight=ticks(dist(dot,dest)/290),count=Math.max(flight,ticks(Math.min(ta,td)));
+      const stopAt=mix(dest,spots[loser.id],Math.min(1,30/dist(dest,spots[loser.id])));
+      for(let j=1;j<=count;j++){
+       const next={...spots};
+       for(const [p,c] of [[left,a],[right,d]]){
+        const elapsed=Math.max(0,j*dt-c.delay);
+        const goal=p===holder?dest:stopAt;
+        const base=r.spots[draw.hit][p.id];
+        next[p.id]=mix(base,goal,Math.min(1,speed(p)*elapsed/Math.max(.01,dist(base,goal))));
+       }
+       spots=next;point=mix(dot,dest,Math.min(1,j/flight));push(point);
+      }
+      draw.control=at();
+      event('drawTake',name(holder)+'先到，'+lead+'取得球權');
+      wait(.18);
+      if(!atk&&wing)passTo(dd,[[ac,P(466,87)],[dc,P(443,67)]],'drawPass',name(dw)+'回傳給'+name(dd)+'再拉開');
+     }
      if(atk){
       const rec=quick?aw:ad;
-      passTo(rec,[[dc,P(493,53)],[dw,P(499,126)]],'drawWin',name(ac)+'把球撥給'+name(rec));
+      if(!live)passTo(rec,[[dc,P(493,53)],[dw,P(499,126)]],'drawWin',name(ac)+'把球撥給'+name(rec));
       const targets=[[ac,P(492,11)],[dc,P(468,66)],[dd,P(515,25)],[dw,P(460,113)],[rec,quick?P(466,77):P(416,-20)]];
       if(!quick)targets.push([aw,P(490,135)]);
       event('drawMove',name(ac)+'切向門前，'+name(dd)+'守住內側，'+name(rec)+(quick?'從邊線切入快射':'沿藍線橫移找射門線'));
@@ -667,7 +716,7 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,o
       }
       draw.tip='落球前先約好撥球方向。'+(quick?'邊線隊友先準備好球桿，拿球後趁守方還沒站穩切入。':'接球者沿藍線橫移，讓追防者換角度。')+'門前有人擋住球路時可以再傳。';
      }else{
-      passTo(dd,[[ac,P(473,63)],[dc,P(464,95)]],'drawWin',name(dc)+'往回撥給'+name(dd));
+      if(!live)passTo(dd,[[ac,P(473,63)],[dc,P(464,95)]],'drawWin',name(dc)+'往回撥給'+name(dd));
       const rec=wide?dw:dc;
       const targets=[[dd,P(529,43)],[dc,wide?P(438,28):P(427,6)],[dw,P(437,139)],[ac,P(488,94)],[aw,P(443,99)]];
       event('drawMove',name(ac)+'上前逼搶，'+name(dw)+'拉向邊線，'+name(dc)+'回到中路接應');
