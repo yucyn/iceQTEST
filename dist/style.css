@@ -45,3 +45,27 @@
 #courseCoach p{background:white;white-space:pre-line;border-radius:10px;padding:10px;line-height:1.65;margin:8px 0}
 #courseCoach p:nth-child(odd){margin-left:8%;background:#dceee7}
 #courseCoach button{padding:10px 14px;border-radius:9px}
+
+#today{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#103e44;color:#fff;border-radius:18px;margin:16px 0;padding:18px}
+#today>div{flex:1 0 210px;font-size:19px}
+#today small{display:block;color:#c8e8e5;font-size:12px;line-height:1.6}
+#today>small{flex-basis:100%}
+#today select,#dailyGuide button,#today button{font:inherit;font-weight:700;min-height:42px;border:1px solid #b5d4d2;border-radius:11px;padding:8px 13px;background:white;color:#15454b;cursor:pointer}
+#today button,#dailyGuide .dgNext{background:#c9f484;color:#133a36;border:0}
+#dailyGuide{background:#f9fcfc;color:#163e43;border:0;border-radius:20px;padding:0;width:min(96vw,620px);max-height:94dvh;overflow:auto;overscroll-behavior:contain}
+#dailyGuide::backdrop{background:#0c2638bb}
+.dgBody{padding:16px;line-height:1.55}
+.dgTop,.dgRow,.dgChoices{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.dgTop b{font-size:17px}
+.dgMeter{margin:12px 0;height:6px;border-radius:12px;background:linear-gradient(90deg,#118877 var(--done),#d5e6e6 var(--done))}
+#dailyGuide h2{font-size:22px;margin:4px 0 8px}
+#dailyGuide svg{display:block;width:100%;max-height:38dvh}
+#dailyGuide small{font-size:12px;color:#476465}
+.dgRow{justify-content:start;margin:7px 0}
+#dailyGuide .dgChoices button{background:#3344a1;color:white;flex:1;padding:8px 3px}
+#dailyGuide button:disabled{opacity:.45}
+.dgText{padding:10px;background:#e4f2ed;border-radius:12px;margin:9px 0;font-weight:600}
+.dgHint{font-size:15px;margin:10px 0}
+.dgNext{width:100%}
+.dgChoices p{margin:3px 0;width:100%}
+@media(max-width:540px){#today button{flex:1}#dailyGuide .dgRow button{font-size:14px}}

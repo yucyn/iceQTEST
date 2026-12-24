@@ -1,3 +1,4 @@
+import {mountDaily} from './daily.js';
 import {COURSES,LESSON} from './lesson.js';
 import {ROLE_IDS,getPhase,position,puck,sample} from './engine.js';
 
@@ -47,6 +48,7 @@ export function mountCoach(state,pause){
  const recommend=mountQuickQuestions(find('form'),pause);
 
  log.requestCoach=options=>fetch(endpoint,options);
+ mountDaily(pause,log.requestCoach,()=>local.checked||document.getElementById('dailyOffline').checked);
  const map=mountCoachMap(document.getElementById('rink'),log,()=>{
   const l=LESSON;
   const players=[...ROLE_IDS,...Object.keys(l.opponents)].map(id=>{

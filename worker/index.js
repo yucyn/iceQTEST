@@ -34,6 +34,14 @@ export default {
     const answer=result.response?.trim();
     return answer?Response.json({answer},{headers}):fail(503);
    }
+   if(scene.startsWith('自主帶課｜')){
+    const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:220,temperature:.15,messages:[
+     {role:'system',content:'你是台灣冰球初學教練。只根據給定教材，直接對學員說一句具體、親切的繁體中文提示，限55字。觀察提示階段只引導先看球與隊友，不能洩漏下一步。訂正時解釋空間或接應原因，不猜學員選點。課後給一個可操作練習，不杜撰統計或結果。不用座標或標題。'},
+     {role:'user',content:scene}
+    ]});
+    const answer=result.response?.trim();
+    return answer?Response.json({answer},{headers}):fail(503);
+   }
    const pair=scene.startsWith('走位對照')&&scene.match(/原走位模擬：([^。]{1,300})。假設走位模擬：([^。]{1,300})。/);
    const events=pair?[pair[1],pair[2]].map(line=>line.split('，').map(x=>x.replace(/^[0-9.]+秒/,'')).join('，')):[];
    const goalie=pair&&scene.match(/門將分析【([^】]{1,170})】原路線【([^】]{1,170})】/);
