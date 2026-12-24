@@ -163,7 +163,11 @@ function clearCoach(){
 $('#clear').onclick=clearCoach;
 ask.onfocus=pause;
 const coachEndpoint='';
-if(!coachEndpoint){#localOnly.checked=true;#localOnly.disabled=true;#privacy.textContent='Cloudflare AI 尚未啟用，目前使用本機教材。'}
+if(!coachEndpoint){
+ $('#localOnly').checked=true;
+ $('#localOnly').disabled=true;
+ $('#privacy').textContent='Cloudflare AI 尚未啟用，目前使用本機教材。';
+}
 $('#localOnly').onchange=()=>{
  previous='';
  $('#privacy').hidden=$('#localOnly').checked;
