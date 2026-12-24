@@ -26,7 +26,14 @@ activateLesson('defensive-side','cut');assert.equal(LESSON.direction,'defend');f
 activateLesson('two-on-one','lane');const carrier=puck(6.5);activateLesson('two-on-one','challenge');assert.notDeepEqual(puck(6.5),carrier);assert.deepEqual(puck(6.5),position('RW',6.5));
 activateLesson('give-and-go','return');assert.deepEqual(puck(6.5),position('C',6.5));activateLesson('give-and-go','covered');assert.deepEqual(puck(6.5),position('LW',6.5));
 activateLesson('zone-breakout','reverse');for(let t=2;t<=4;t+=.05)assert.ok(puck(t).x<110,'reverse pass stays behind own goal line');
-for(const f of fs.readdirSync('dist').filter(f=>f.endsWith('.js'))){assert.ok(!fs.readFileSync('dist/'+f,'utf8').includes('fetch('));}
+for(const f of fs.readdirSync('dist').filter(f=>f.endsWith('.js'))){
+ const code=fs.readFileSync('dist/'+f,'utf8');
+ const endpoint={'course-coach.js':'endpoint','beginner.js':'coachEndpoint'}[f];
+ if(endpoint){
+  assert.ok(code.includes("const "+endpoint+"='https://courtiq-ice-coach.courtiq-ice-lab.workers.dev'"));
+  assert.deepEqual(code.match(/fetch\([^,]+/g),['fetch('+endpoint]);
+ }else assert.ok(!code.includes('fetch('),f);
+}
 console.log('PASS: all scenarios, continuous puck transitions, defensive-side relation, distinct passing decisions and safe reverse route.');
 
 const {coursePage:getCatalogPage}=await import('./dist/catalog.js');
