@@ -29,3 +29,13 @@ svg.comparing>:is(#players,#puck,#opponents,#trails,#connections,#future,.beginn
 .eventList>div+div{border-color:#c64c19}
 #courseCoach .compareRink .eventList button,#coach .compareRink .eventList button{font-size:13px;text-align:left;min-height:36px;white-space:normal}
 #courseCoach .compareRink .eventList button.reached,#coach .compareRink .eventList button.reached{background:#e0efec}
+.compareRink .ability{border:1px solid #ccdeda;border-radius:9px;padding:9px;margin:8px 0}
+.compareRink .ability summary{cursor:pointer;font-weight:650;color:#175b56}
+.compareRink .goalReview{padding:8px;background:white;border-radius:12px;margin-top:6px}
+.compareRink .goalReview[hidden]{display:none}
+.compareRink .goalReview svg{cursor:default;border-radius:9px;background:#e6f3fa;max-height:220px}
+.compareRink .whySave{margin:6px 0;line-height:1.65}
+#courseCoach .goalReview button:disabled,#coach .goalReview button:disabled{opacity:.45}
+#courseCoach .compareRink .goalReview button[aria-pressed=true],#coach .compareRink .goalReview button[aria-pressed=true]{background:#145951;color:white}
+
+svg.comparing #goalies{visibility:hidden}

@@ -9,11 +9,17 @@ function mountComparison(log,read,pause,main){
  <div class="compareRow"><label>球員 <select aria-label="對照球員"></select></label><b class="clock"></b></div>
  <div class="compareRow"><b style="color:#005f68">━━ 原本走位</b><b style="color:#ae391d">┅┅ 假設走位</b></div>
  <div class="compareRow"><select aria-label="持球者選擇" class="action"><option value="auto">自動判斷</option><option value="pass">優先傳球</option><option value="shot">嘗試射門</option></select><select class="aim" aria-label="射門方向"><option value="auto">自動瞄準</option><option>上角</option><option>正中</option><option>下角</option></select></div>
+ <details class="ability"><summary>球員能力與球速</summary>
+ <div class="compareRow"><label>設定球員 <select class="who"></select></label><select aria-label="球員能力" class="skill"><option>均衡</option><option>入門</option><option>精準</option><option>重砲</option><option>防守型</option></select></div>
+ <small>入門球速較慢、偏差較大。精準型降低偏差，重砲型加快球速但容易偏，防守型更容易搶斷和封堵。</small>
+ <div class="compareRow"><label>球速 <select class="pace"><option>一般</option><option>輕推</option><option>強射</option></select></label><label>門將 <select class="keeperLevel"><option>標準</option><option>入門</option><option>敏捷</option></select></label></div>
+ <small>能力是本次演練的教學設定，兩邊門將共用同一等級。上、下指畫面方向。</small></details>
  <svg viewBox="0 0 600 340" role="img" aria-label="點選冰場改變橘色路線的目的地"></svg>
  <div class="compareRow"><button type="button" class="replay">播放</button><button type="button" class="slow">慢放</button><button type="button" class="stay">留在原地</button></div>
+ <div class="goalReview" hidden><div class="compareRow"><strong>門前特寫</strong><button type="button" class="saveReplay">慢播撲救</button></div><div class="compareRow"><button type="button" class="watchOld">原走位</button><button type="button" class="watchNew">假設走位</button></div><svg class="closeUp" role="img" aria-label="門前射門與守門員撲救特寫"></svg><div class="whySave"></div></div>
  <div class="eventList"></div><small class="keyLegend">空心球是原走位，黑球是假設走位。點事件可暫停查看。藍圈是隊友接應空間，紅圈是對手空檔。細線連到原站位。</small>
  <button type="button" class="keyFrame">看關鍵畫面</button>
- <p class="insight"></p><div class="reaction"></div><small>點冰場改終點。球權由距離與接觸時間判定，傳球看路線，射門看角度、壓迫與封堵。守門員只守門中央。兩種結果均為教學模擬。</small>
+ <p class="insight"></p><div class="reaction"></div><small>點冰場改終點。球權由距離與接觸時間判定，傳球看路線，射門看角度、壓迫與封堵。門將依角度站位，球速與反應時間決定撲救範圍。兩種結果均為教學模擬。</small>
  <button type="button" class="sendRoute">問教練這條路線</button></div>`;
  const find=s=>root.querySelector(s),body=find('.compareBody'),svg=find('svg'),role=find('select'),go=find('.replay');
  const form=log.closest('form'),input=form.querySelector('textarea'),send=form.querySelector('[type=submit],#send');
@@ -21,13 +27,50 @@ function mountComparison(log,read,pause,main){
  overlay.setAttribute('pointer-events','none');
  overlay.setAttribute('aria-hidden','true');
  let simulation,chain=true,baseline,scenario;
- let savedView;
+ let savedView,skills={},watchNew=true,slowShot=false;
+ const selected=()=>watchNew?scenario:baseline;
+ function review(){
+  const run=selected(),g=run.shots.at(-1);
+  find('.goalReview').hidden=!g;
+  if(!g)return;
+  find('.watchOld').disabled=!baseline.shots.length;
+  find('.watchNew').disabled=!scenario.shots.length;
+  find('.watchNew').setAttribute('aria-pressed',String(watchNew));
+  find('.watchOld').setAttribute('aria-pressed',String(!watchNew));
+  find('.whySave').textContent=shotExplanation(g);
+  find('.saveReplay').textContent=g.status==='封堵'?'慢播封堵':'慢播射門';
+ }
+ function slowReplay(){
+  const run=selected(),g=run.shots.at(-1);if(!g)return;
+  stop();progress=Math.max(0,(g.first-3)/(run.path.length-1));slowShot=true;runAnimation();
+ }
+ function drawGoal(run,idx,zoom){
+  const shot=run.shots.filter(g=>g.first<=idx).at(-1)||run.shots[0];
+  let visual='';
+  for(const sign of [1,-1]){
+   const g=shot?.sign===sign?shot:{first:0,steps:1,seconds:0,delay:1,startY:170,side:0,move:0,stretch:0,x:sign>0?64:536,sign,fraction:1};
+   visual+=drawKeeper(g,Math.min(idx,g.last??idx));
+  }
+  if(zoom&&shot){
+   const view=find('.closeUp'),left=shot.sign>0;
+   const from=Math.max(0,Math.min(run.path.length-1,Math.floor(idx))),a=run.path[from],b=run.path[Math.min(from+1,run.path.length-1)],pt=lerp(a,b,idx-from);
+   const blocked=shot.status==='封堵';
+   const cx=blocked?run.path[shot.last][0]:left?84:516,cy=blocked?run.path[shot.last][1]:170;
+   view.setAttribute('viewBox',[cx-77,cy-40,154,80].join(' '));
+ 
+   const net='<rect x="'+(left?30:549)+'" y="143" width="21" height="54" fill="#fff" stroke="#b93a48" stroke-width="2"/>';
+   const [x,y]=run.path[shot.last>run.path.length-1?run.path.length-1:shot.last];
+   view.innerHTML=net+visual+(blocked?'<circle cx="'+x+'" cy="'+y+'" r="12" fill="none" stroke="#bd5135" stroke-dasharray="3 2"/>':'')+
+   '<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="3.6" stroke="white" stroke-width="1" fill="#102431"/>';
+  }
+  return visual;
+ }
  let model,player,start,end,target,origin,kind,progress=0,speed=1,raf=0,last,manual=false,context='',result='';
  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const at=(p,t)=>{const [x,y]=p.at(t);return [x*600/model.w,y*340/model.h]};
  const ball=t=>at({at:model.ball},t);
  const spot=p=>rinkSpot(...p);
- function stop(){cancelAnimationFrame(raf);raf=0;go.textContent=progress>=1?'重播':'播放'}
+ function stop(){slowShot=false;cancelAnimationFrame(raf);raf=0;go.textContent=progress>=1?'重播':'播放'}
  function close(){stop();
   if(savedView&&main.getAttribute('viewBox')==='0 0 1000 600')main.setAttribute('viewBox',savedView);
   savedView=null;overlay.remove();main.classList.remove("comparing");body.hidden=true;model=null;manual=false}
@@ -49,7 +92,7 @@ function mountComparison(log,read,pause,main){
   function token([x,y],label,color,r=15){
    return '<g transform="translate('+x+' '+y+')"><circle r="'+r+'" fill="'+color+'" stroke="white" stroke-width="3"/><text fill="white" text-anchor="middle" font-size="17" font-weight="700" y="6">'+label+'</text></g>';
   }
-  let out=base+'<path d="M56 157v26M544 157v26" stroke="#525b70" stroke-width="9" stroke-linecap="round"/>';
+  let out=base+drawGoal(scenario,progress*(scenario.path.length-1),watchNew);if(!watchNew)drawGoal(baseline,progress*(baseline.path.length-1),true);
   const frame=simulation.frame(progress);
   for(const [event,color] of [[frame.space,'#0073d9'],[frame.danger,'#ca2745']]){
    if(!event||event.p.opp&&model.hideOpp)continue;
@@ -93,11 +136,12 @@ function mountComparison(log,read,pause,main){
   find('.clock').textContent=time.toFixed(1)+' / '+end.toFixed(1)+' 秒';
  }
  function tick(now){
-  progress=Math.min(1,progress+Math.min(now-last,100)*speed/3200);last=now;paint();
-  if(progress>=1)stop();else raf=requestAnimationFrame(tick);
+  progress=Math.min(1,progress+Math.max(0,Math.min(now-last,100))*(slowShot ? .17 : speed)/3200);last=now;paint();
+  if(progress>=1||(slowShot&&progress*60>=selected().shots.at(-1).last+2))stop();else raf=requestAnimationFrame(tick);
  }
- function run(){
-  stop();if(progress>=1)progress=0;last=performance.now();go.textContent='暫停';raf=requestAnimationFrame(tick);
+ function run(){slowShot=false;runAnimation()}
+ function runAnimation(){
+  cancelAnimationFrame(raf);if(progress>=1)progress=0;last=performance.now();go.textContent='暫停';raf=requestAnimationFrame(tick);
  }
  function route(point,label,auto=true){
   stop();progress=0;kind=label;
@@ -109,9 +153,10 @@ function mountComparison(log,read,pause,main){
    '<polyline points="'+path+'" stroke="#00717a" stroke-width="7" fill="none"/><polyline points="'+origin+' '+target+'" stroke="#d04a19" stroke-width="6" stroke-dasharray="12 7" fill="none"/>'+
    '<circle cx="'+target[0]+'" cy="'+target[1]+'" r="23" stroke="#d04a19" stroke-width="3" fill="none"/>';
   simulation=simulateSupport({model,player,start,end,at,ball,original,alternate,enabled:chain});
-  const config={frames:simulation.frames,players:model.players,start,end,initial:ball(start),reference:ball,action:find('.action').value,aim:find('.aim').value};
+  const config={skills,pace:find('.pace').value,keeper:find('.keeperLevel').value,frames:simulation.frames,players:model.players,start,end,initial:ball(start),reference:ball,action:find('.action').value,aim:find('.aim').value};
   baseline=simulatePossession({...config,branch:'before'});
   scenario=simulatePossession({...config,branch:'after'});
+  watchNew=!!scenario.shots.length;review();
   find('.sendRoute').textContent='問教練最新模擬結果';
   const list=find('.eventList');list.replaceChildren();
   for(const run of [baseline,scenario]){
@@ -135,6 +180,7 @@ function mountComparison(log,read,pause,main){
    '結束時比原本更靠畫面'+direction+'方，'+(near<-18?'離球更近。':near>18?'離球更遠。':'離球的距離差不多。')+
    (crowded?'也更靠近'+crowded.label+'，留意兩人是否擠在一起。':'');
   context=player.label+'從'+spot(origin)+'出發，原本到'+spot(finish)+'，假設改成'+kind+'（'+spot(target)+'）。'+result;
+  context+='門將分析【'+shotExplanation(scenario.shots.at(-1))+'】原路線【'+shotExplanation(baseline.shots.at(-1))+'】';
   context+='持球選擇：'+find('.action').selectedOptions[0].textContent+'。瞄準：'+find('.aim').selectedOptions[0].textContent+'。原走位模擬：'+baseline.summary+'。假設走位模擬：'+scenario.summary+'。';
   context+=(chain?'連鎖反應模擬。':'只改一人。')+simulation.explain;
   find('.reaction').textContent=simulation.explain;
@@ -163,6 +209,8 @@ function mountComparison(log,read,pause,main){
   const own=model.players.filter(p=>!p.opp);
   role.replaceChildren(...own.map(p=>new Option(p.label,p.id)));
   role.value=(own.find(p=>p.match.test(question))||own.find(p=>p.id===model.role)||own[0]).id;
+  skills={};find('.who').replaceChildren(...model.players.map(p=>new Option(p.label,p.id)));
+  find('.who').value=role.value;find('.skill').value='均衡';
   body.hidden=false;choose(question);
  }
  function prepare(question){
@@ -181,13 +229,18 @@ function mountComparison(log,read,pause,main){
   find('.solo').setAttribute('aria-pressed',String(!chain));
   route(target,kind);
  }
- for(const selector of ['.action','.aim'])find(selector).onchange=()=>{manual=true;route(target,kind)};
+ find('.who').onchange=()=>find('.skill').value=skills[find('.who').value]||'均衡';
+ find('.skill').onchange=()=>{skills[find('.who').value]=find('.skill').value;manual=true;route(target,kind)};
+ find('.saveReplay').onclick=slowReplay;
+ find('.watchOld').onclick=()=>{watchNew=false;review();slowReplay()};
+ find('.watchNew').onclick=()=>{watchNew=true;review();slowReplay()};
+ for(const selector of ['.action','.aim','.pace','.keeperLevel'])find(selector).onchange=()=>{manual=true;route(target,kind)};
  find('.chain').onclick=()=>mode(true);
  find('.solo').onclick=()=>mode(false);
  find('.keyFrame').onclick=()=>{stop();progress=simulation.key;paint();stop()};
  find('.tryRoute').onclick=()=>{open('');manual=true;body.scrollIntoView({block:'nearest'})};
  find('.dismiss').onclick=close;
- role.onchange=()=>{choose('');manual=true};
+ role.onchange=()=>{find('.who').value=role.value;find('.who').onchange();choose('');manual=true};
  find('.stay').onclick=()=>{route(origin,'留在原地');manual=true};
  go.onclick=()=>raf?stop():run();
  find('.slow').onclick=e=>{speed=speed===1?.5:1;e.currentTarget.textContent=speed===1?'慢放':'正常速度';if(!raf)run()};
@@ -197,7 +250,7 @@ function mountComparison(log,read,pause,main){
  };
  find('.sendRoute').onclick=()=>{
   if(send.disabled)return;
-  manual=true;const draft=input.value;input.value='如果'+player.label+'這樣走，球權和出手機會跟原本有什麼不同？為什麼？';form.requestSubmit();input.value=draft;
+  manual=true;const draft=input.value;input.value='如果'+player.label+'這樣走，兩種結果為什麼不同？請解釋射門角度、球速與門將的反應。';form.requestSubmit();input.value=draft;
  };
  return {prepare,reset,sync};
 }
