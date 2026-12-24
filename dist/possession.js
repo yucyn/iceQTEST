@@ -1,5 +1,5 @@
 // Both branches use identical rink units, action timing and contact rules.
-function simulatePossession({frames,players,start,end,initial,reference,branch,action='auto',aim='auto',skills={},keeper='標準',pace='一般',loft='貼冰',rebound=null}){
+function simulatePossession({frames,players,start,end,initial,reference,branch,action='auto',aim='auto',skills={},keeper='標準',pace='一般',loft='貼冰',rebound=null,outlet="自動"}){
  const n=frames.length-1,dt=(end-start)/n;
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const mix=(a,b,u)=>a.map((x,j)=>x+(b[j]-x)*u);
@@ -117,7 +117,7 @@ function simulatePossession({frames,players,start,end,initial,reference,branch,a
  if(!done&&flight){i=n;record('pending',flight.type==='shot'?'射門仍在途中':'球仍在移動')}
  if(!events.length){i=n;record('loose','未有人控球')}
  const run={events,path,shots};
- if(rebound)playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound});
+ if(rebound)playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,outlet});
  run.summary=events.map(e=>e.t+'秒'+e.text).join('，');
  return run;
 }
@@ -245,7 +245,7 @@ function frontView(g,frame){
 
 
 // Continue the saved shot on its own timeline, without changing course frames.
-function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound}){
+function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound,outlet}){
  const shot=run.shots.at(-1);
  if(!shot||shot.status!=='撲救成功')return;
  const first=shot.last,from=run.path[first],sign=shot.sign;
@@ -298,9 +298,98 @@ function playRebound(run,{frames,branch,players,start,dt,keeper,skills,rebound})
  r.pickup=reached;
  if(!winner){record('loose','還沒有人控制反彈球',reached);return}
  if(winner===defender){
-  record('clear',name(winner)+'先到，往側邊解圍',reached);
-  const out=[point[0]+sign*106,point[1]<170?23:317];
-  for(let j=1;j<=ticks(.46);j++)push(mix(point,out,j/ticks(.46)));
+  // Work in attacking coordinates so either team can break out.
+  const X=x=>sign>0?x:600-x;
+  const own=players.filter(p=>p.opp===winner.opp&&p!==winner);
+  const rivals=players.filter(p=>p.opp!==winner.opp);
+  const initial=point.slice();
+  const rankLane=(a,b,c)=>{
+   const dx=b[0]-a[0],dy=b[1]-a[1];
+   const u=Math.min(1,Math.max(0,((c[0]-a[0])*dx+(c[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
+   return dist(mix(a,b,u),c);
+  };
+  const nearest=(fn)=>Math.min(170,...rivals.map(p=>fn(spots[p.id])));
+  const lanes=[];
+  for(const mate of own){
+   const here=spots[mate.id];
+   for(const y of [50,290,170]){
+    const dest=[X(Math.min(360,Math.max(233,X(here[0])+28))),y];
+    const travel=dist(here,dest)/speed(mate);
+    const gap=nearest(q=>rankLane(initial,dest,q)),space=nearest(q=>dist(q,dest));
+    const score=Math.min(55,gap)*1.8+Math.min(70,space)-travel*48-dist(initial,dest)*.09;
+    lanes.push({mate,dest,score,travel,gap,space,type:y===170?'中路':'沿邊',side:y===170?'中路':y<170?'上側邊線':'下側邊線'});
+   }
+  }
+  lanes.sort((a,b)=>b.score-a.score);
+  const pick=lanes.find(l=>l.travel<1.75&&(outlet==='自動'||l.type===outlet));
+  const timeline={start:reached,choice:outlet,owner:name(winner)};
+  run.breakout=timeline;
+  const at=()=>run.path.length-1;
+  const event=(kind,msg)=>record(kind,msg,at());
+  const move=(p,dest,rate=1)=>{
+   const a=spots[p.id],s=speed(p)*rate*dt;
+   return mix(a,dest,Math.min(1,s/Math.max(.01,dist(a,dest))));
+  };
+  event('turnover',name(winner)+'先搶到，轉守為攻');
+  if(!pick||outlet==='解圍'||outlet==='自動'&&pick.gap<12){
+   const out=[X(252),point[1]<170?23:317];
+   event('clear',name(winner)+(outlet==='解圍'?'選擇解圍':!pick?'沒有及時接應，側邊解圍':'傳球線被封，側邊解圍'));
+   for(let j=1;j<=ticks(.65);j++)push(mix(point,out,j/ticks(.65)));
+   timeline.reason='往側邊解圍，沒有隊友控球接應，不算快攻。';
+   return;
+  }
+  const {mate,dest,side:lane}=pick;
+  const support=own.filter(p=>p!==mate).sort((a,b)=>X(spots[b.id][0])-X(spots[a.id][0]))[0];
+  const retreat=rivals.slice().sort((a,b)=>X(spots[b.id][0])-X(spots[a.id][0]));
+  const safety=retreat[0],press=retreat.slice(1).sort((a,b)=>dist(spots[a.id],point)-dist(spots[b.id],point))[0];
+  const wing=dest[1]<=170?258:82;
+  timeline.receiver=name(mate);timeline.dest=dest;timeline.lane=lane;
+  timeline.reason=pick.gap<25?'出球線靠近對手，有攔截風險。':pick.space<50?'傳球線有空間，但接球點附近有人盯防。':'出球線和接球點都有空間。';
+  timeline.roles=[winner,mate,support,safety,press].filter(Boolean).map(p=>p.id);
+  const release=Math.max(.32,pick.travel-dist(initial,dest)/340+.1);
+  const left=[X(Math.max(52,Math.min(181,X(initial[0])+28))),initial[1]];
+  const update=phase=>{
+   const next={...spots};
+   const carrier=phase===2?spots[mate.id]:point;
+   const lead=X(carrier[0]);
+   for(const p of own){
+    const goal=p===mate?(phase===2?[X(472),dest[1]*.6+68]:dest):p===support?[X(Math.min(lead+90,lead>=400?426:382)),wing]:[X(Math.max(94,lead-85)),p.id.includes('L')?94:238];
+    next[p.id]=move(p,goal,p===mate?1.12:.94);
+   }
+   next[winner.id]=move(winner,phase===0?left:[X(Math.max(92,lead-95)),170],.82);
+   for(const [idx,p] of retreat.entries()){
+    const goal=p===safety?[X(Math.min(508,Math.max(334,lead+92))),170]:
+     p===press?(phase===0?carrier:[X(Math.min(485,lead+18)),carrier[1]]):
+     [X(Math.min(468,Math.max(262,lead+47+idx*9))),idx%2?225:115];
+    next[p.id]=move(p,goal,p===press ? .94 : 1.05);
+   }
+   spots=next;
+  };
+  for(let j=1;j<=ticks(release);j++){
+   update(0);point=mix(initial,spots[winner.id],Math.min(1,j/ticks(.18)));push(point);
+  }
+  timeline.pass=at();timeline.from=point;
+  event('outlet',name(winner)+'傳向'+lane+'的'+name(mate));
+  const flight=ticks(dist(point,dest)/360),source=point;
+  for(let j=1;j<=flight;j++){
+   update(1);
+   const last=point;point=mix(source,dest,j/flight);push(point);
+   const hit=rivals.find(p=>rankLane(last,point,spots[p.id])<(skills[p.id]==='防守型'?21:16));
+   if(hit){
+    timeline.loss=at();event('cut',name(hit)+'攔截，反攻中斷');
+    timeline.reason='出球時'+name(hit)+'滑進傳球線。先看對手能否碰到球，再選另一條線。';
+    push(spots[hit.id]);return;
+   }
+  }
+  if(dist(point,spots[mate.id])>26){event('loose','接應未到，球權未定');timeline.reason='隊友沒趕上，應等接應到位再傳。';return}
+  timeline.exit=at();event('exit',name(mate)+'接球出區，往'+(sign>0?'右':'左')+'快攻');
+  if(support)event('support',name(support)+'在另一側接應');
+  if(safety)event('backcheck',name(safety)+'回防守中路'+(press?'、'+name(press)+'追持球者':''));
+  for(let j=1;j<=ticks(2.2);j++){
+   update(2);point=spots[mate.id];push(point);
+   if(X(point[0])>=413)break;
+  }
+  event('rush',X(point[0])>=400?name(mate)+'帶球進入進攻區':name(mate)+'在中區推進');
   return;
  }
  record('recover',name(winner)+'先搶到反彈球',reached);

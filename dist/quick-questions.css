@@ -40,3 +40,4 @@ svg.comparing>:is(#players,#puck,#opponents,#trails,#connections,#future,.beginn
 
 svg.comparing #goalies{visibility:hidden}
 .secondPlay{padding:10px;margin:8px 0;background:#fff5d9;border-radius:10px;color:#533b16}.secondPlay[hidden]{display:none!important}.raceNote{font-size:14px;line-height:1.6;margin:6px 0}.compareRink .raceAsk{margin-left:5px}
+.breakout{background:#e1f4eb;border-radius:12px;padding:10px;margin:8px 0}.breakout[hidden]{display:none!important}.outletNote{margin:8px 0;line-height:1.6}

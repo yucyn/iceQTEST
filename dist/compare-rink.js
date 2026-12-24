@@ -12,6 +12,7 @@ function mountComparison(log,read,pause,main){
  <div class="compareRow"><label>射門高度 <select class="loft"><option>貼冰</option><option>低球</option><option>半高球</option><option>高球</option></select></label><button type="button" class="switchHeight">比較高低球</button></div>
  <div class="compareRow"><label>反彈 <select class="bounce"><option>自動</option><option>往上側</option><option>正前方</option><option>往下側</option></select></label><button type="button" class="drill">練習補射</button></div>
  <small>自動模式下，手套和胸甲會收住球。指定方向只在撲救成功後生效。練習補射會改用正中低球。</small>
+ <div class="compareRow"><label>守方得球後 <select class="outlet"><option value="自動">自動選線</option><option>沿邊</option><option>中路</option><option>解圍</option></select></label><button type="button" class="rushDrill">練習反攻</button></div>
  <details class="ability"><summary>球員能力與球速</summary>
  <div class="compareRow"><label>設定球員 <select class="who"></select></label><select aria-label="球員能力" class="skill"><option>均衡</option><option>入門</option><option>精準</option><option>重砲</option><option>防守型</option></select></div>
  <small>入門球速較慢、偏差較大。精準型降低偏差，重砲型加快球速但容易偏，防守型更容易搶斷和封堵。</small>
@@ -21,6 +22,7 @@ function mountComparison(log,read,pause,main){
  <div class="compareRow"><button type="button" class="replay">播放</button><button type="button" class="slow">慢放</button><button type="button" class="stay">留在原地</button></div>
  <div class="secondPlay" hidden><strong>門前爭球</strong><div class="raceNote"></div><button type="button" class="raceReplay">慢播反彈</button> <button type="button" class="raceAsk">問教練怎麼補位</button></div>
  <div class="goalReview" hidden><div class="compareRow"><strong>門前特寫</strong><button type="button" class="saveReplay">慢播撲救</button></div><div class="compareRow"><button type="button" class="watchOld">原走位</button><button type="button" class="watchNew">假設走位</button></div><div class="compareRow"><strong>射手視角</strong><b class="altitude"></b></div><svg class="front" viewBox="0 0 400 216" role="img" aria-label="球門正面，左邊是擋板側，右邊是手套側"></svg><small>正面看球門，左邊是擋板、右邊是手套。橘線是冰球軌跡。</small><svg class="closeUp" role="img" aria-label="門前射門與守門員撲救特寫"></svg><div class="whySave"></div></div>
+ <div class="breakout" hidden><strong>攻守轉換</strong><div class="outletNote"></div><button type="button" class="rushReplay">重播出區</button> <button type="button" class="rushAsk">問教練怎麼傳</button></div>
  <div class="eventList"></div><small class="keyLegend">空心球是原走位，黑球是假設走位。點事件可暫停查看。藍圈是隊友接應空間，紅圈是對手空檔。細線連到原站位。</small>
  <button type="button" class="keyFrame">看關鍵畫面</button>
  <p class="insight"></p><div class="reaction"></div><small>點冰場改終點。球權由距離與接觸時間判定，傳球看路線，射門看角度、壓迫與封堵。冰球依拋物線飛行，門將依角度、球速和離冰高度選擇護具。兩種結果均為教學模擬。</small>
@@ -45,8 +47,11 @@ function mountComparison(log,read,pause,main){
  function review(){
   const run=selected(),g=run.shots.at(-1);
   const race=run.scramble;
+  const rush=run.breakout;
+  find(".breakout").hidden=!rush;
+  if(rush)find(".outletNote").textContent=(watchNew?"假設走位":"原走位")+" · "+run.events.filter(e=>e.i>=rush.start).map(e=>e.text).join(" → ")+"。"+rush.reason;
   find('.secondPlay').hidden=!race;
-  if(race)find('.raceNote').textContent=(watchNew?'假設走位':'原走位')+' · '+run.events.filter(e=>e.i>=race.first&&e.kind!=='save').map(e=>e.text).join(' → ');
+  if(race)find('.raceNote').textContent=(watchNew?'假設走位':'原走位')+' · '+run.events.filter(e=>e.i>=race.first&&(!rush||e.i<=rush.start)&&e.kind!=='save').map(e=>e.text).join(' → ');
   find('.goalReview').hidden=!g;
   if(!g)return;
   find('.watchOld').disabled=!baseline.shots.length;
@@ -74,7 +79,7 @@ function mountComparison(log,read,pause,main){
    find('.front').style.display=between?'none':'block';
    const front=frontView(shot,idx);
    find('.front').innerHTML=front.svg;
-   find('.altitude').textContent=between?'反彈後 · 門前爭球':idx<shot.first?shot.loft+' · 準備出手':(idx<shot.last?'離冰 ':shot.status==='封堵'?'封堵時 ':shot.saved?'撲救時 ':'門線處 ')+front.height+' 公分';
+   find('.altitude').textContent=between?(run.breakout&&idx>=run.breakout.start?'攻守轉換':'反彈後 · 門前爭球'):idx<shot.first?shot.loft+' · 準備出手':(idx<shot.last?'離冰 ':shot.status==='封堵'?'封堵時 ':shot.saved?'撲救時 ':'門線處 ')+front.height+' 公分';
    const view=find('.closeUp'),left=shot.sign>0;
    const from=Math.max(0,Math.min(run.path.length-1,Math.floor(idx))),a=run.path[from],b=run.path[Math.min(from+1,run.path.length-1)],pt=lerp(a,b,idx-from);
    const blocked=shot.status==='封堵';
@@ -131,6 +136,17 @@ function mountComparison(log,read,pause,main){
    frame[run===baseline?'before':'after']=race.spots[Math.min(i,race.spots.length-1)];
    frame.space=frame.danger=null;
    if(run===selected()){
+    const rush=run.breakout;
+    if(rush&&i>=rush.start){
+     const [px,py]=run.path[i];
+     out+='<circle cx="'+px+'" cy="'+py+'" r="25" fill="#ffc34e42" stroke="#c28d18" stroke-width="3"/>';
+     if(rush.dest&&i<=(rush.exit??rush.loss??ticks))out+='<polyline points="'+(rush.from||run.path[rush.start])+' '+rush.dest+'" stroke="#9053a6" stroke-width="5" stroke-dasharray="8 6" fill="none"/>';
+     for(const id of rush.roles||[]){
+      const pts=race.spots.slice(Math.max(i-14,rush.start),i+1).map(row=>row[id]);
+      if(pts.length>1)out+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+(model.players.find(p=>p.id===id).opp?'#b03052':'#1378b3')+'" stroke-width="4"/>';
+     }
+     continue;
+    }
     const [x,y]=race.target;
     out+='<circle cx="'+x+'" cy="'+y+'" r="28" fill="#f8c04844" stroke="#996110" stroke-width="3" stroke-dasharray="6 4"/>';
     for(const id of race.roles){
@@ -170,6 +186,9 @@ function mountComparison(log,read,pause,main){
    out+='<polyline points="'+tail.join(' ')+'" stroke="'+color+'" stroke-width="3" fill="none" opacity=".75"/>';
    out+='<circle cx="'+x+'" cy="'+y+'" r="'+(alt?7:10)+'" fill="'+(alt?color:'white')+'" stroke="'+(alt?'white':color)+'" stroke-width="2"/>';
   }
+  if(focusRace&&selected().breakout&&i>=selected().breakout.start){
+   out=base.slice(0,base.indexOf('<polyline'))+out.slice(base.length);
+  }
   for(const btn of root.querySelectorAll('[data-tick]'))btn.classList.toggle('reached',Number(btn.dataset.tick)<=i);
   svg.innerHTML=out;
   if(model.w===1000&&main.getAttribute('viewBox')!=='0 0 1000 600'){
@@ -201,7 +220,7 @@ function mountComparison(log,read,pause,main){
    '<polyline points="'+path+'" stroke="#00717a" stroke-width="7" fill="none"/><polyline points="'+origin+' '+target+'" stroke="#d04a19" stroke-width="6" stroke-dasharray="12 7" fill="none"/>'+
    '<circle cx="'+target[0]+'" cy="'+target[1]+'" r="23" stroke="#d04a19" stroke-width="3" fill="none"/>';
   simulation=simulateSupport({model,player,start,end,at,ball,original,alternate,enabled:chain});
-  const config={skills,rebound:find('.bounce').value,loft:find('.loft').value,pace:find('.pace').value,keeper:find('.keeperLevel').value,frames:simulation.frames,players:model.players,start,end,initial:ball(start),reference:ball,action:find('.action').value,aim:find('.aim').value};
+  const config={skills,outlet:find('.outlet').value,rebound:find('.bounce').value,loft:find('.loft').value,pace:find('.pace').value,keeper:find('.keeperLevel').value,frames:simulation.frames,players:model.players,start,end,initial:ball(start),reference:ball,action:find('.action').value,aim:find('.aim').value};
   currentConfig=config;baseline=simulatePossession({...config,branch:'before'});
   scenario=simulatePossession({...config,branch:'after'});
   ticks=Math.max(60,scenario.path.length-1,baseline.path.length-1);
@@ -259,7 +278,7 @@ function mountComparison(log,read,pause,main){
   find('.loft').value=question.match(/半高球|高球|低球|貼冰/)?.[0]||'貼冰';
   find('.aim').value=question.match(/上角|正中|下角/)?.[0]||'auto';
   find('.action').value=/射門|射球|高球|低球|貼冰/.test(question)?'shot':/傳球|改傳/.test(question)?'pass':'auto';if(model.blind){close();return}
-  if(/補射|反彈|門前爭球/.test(question)){
+  if(/反攻|快攻|出區|回防|補射|反彈|門前爭球/.test(question)){
    find('.action').value='shot';find('.aim').value='正中';find('.loft').value='低球';
   }
   start=Math.min(model.t,Math.max(0,model.end-1.5));end=Math.min(model.end,start+3);
@@ -274,11 +293,21 @@ function mountComparison(log,read,pause,main){
   if(read().blind)return null;
   const loft=question.match(/半高球|高球|低球|貼冰/)?.[0];
   if(model&&loft&&/改|換|試/.test(question)&&!/高低球/.test(question)){find('.loft').value=loft;find('.action').value='shot';manual=true;route(target,kind)}
-  const follow=model&&/反彈|爭球|補射|解圍|手套|護腿|擋板|離冰|高低球|半高球|高球|低球|高度|空檔|風險|補位|連鎖|反應|隊友|對手|接應|射門|射偏|進球|搶斷|傳球|改傳|撲救/.test(question)&&!/如果|改走|假設|假如/.test(question);
-  if(!(model&&(follow||manual||/這樣|這條|這個走法/.test(question)))&&!/如果|假如|假設|改走|改成|這樣走|換條路|試走|模擬射門|模擬傳球|模擬搶斷|反彈|爭球|補射|高球|低球|貼冰/.test(question)){close();return null}
+  const selection=question.match(/沿邊|中路|解圍|自動選線/)?.[0];
+  if(selection&&/改傳|改走|改用|選擇|換成|傳向|試試|如果.*傳/.test(question)){
+   find('.outlet').value=selection==='自動選線'?'自動':selection;
+   if(model&&selected().breakout){manual=true;route(target,kind)}
+  }
+  const follow=model&&/反攻|出區|回防|快攻|怎麼傳|反彈|爭球|補射|解圍|手套|護腿|擋板|離冰|高低球|半高球|高球|低球|高度|空檔|風險|補位|連鎖|反應|隊友|對手|接應|射門|射偏|進球|搶斷|傳球|改傳|撲救/.test(question)&&!/如果|改走|假設|假如/.test(question);
+  if(!(model&&(follow||manual||/這樣|這條|這個走法/.test(question)))&&!/如果|假如|假設|改走|改成|這樣走|換條路|試走|模擬射門|模擬傳球|模擬搶斷|反攻|快攻|出區|回防|反彈|爭球|補射|高球|低球|貼冰/.test(question)){close();return null}
   if(!model||(!follow&&!manual&&!/這樣|這條|這個走法/.test(question)))open(question);
   manual=false;
   const active=model,info=context.replace(/說明焦點：[^。]+/, '說明焦點：'+(watchNew?'假設走位':'原走位'));find('.sendRoute').textContent='再問教練這個結果';
+  if(selected().breakout){
+   const br=selected().breakout;
+   const text=(watchNew?'假設走位':'原走位')+'｜'+selected().events.filter(e=>e.i>=br.start).map(e=>e.text).join('，')+'。'+br.reason;
+   return {scene:'攻守轉換｜'+text+'｜',hint:text,replay(){if(model===active&&selected().breakout===br)replayRush()}};
+  }
   if(selected().scramble&&/反彈|補射|補位|爭球|解圍|球彈/.test(question)){
    const only=(watchNew?'假設走位':'原走位')+'｜'+selected().summary;
    return {scene:'門前爭球｜'+only+'｜',hint:only,replay(){if(model===active&&selected().scramble&&only.endsWith(selected().summary)){stop();progress=Math.max(0,(selected().scramble.first-4)/ticks);slowRace=true;runAnimation()}}};
@@ -294,6 +323,26 @@ function mountComparison(log,read,pause,main){
  }
  find('.who').onchange=()=>find('.skill').value=skills[find('.who').value]||'均衡';
  find('.skill').onchange=()=>{skills[find('.who').value]=find('.skill').value;manual=true;route(target,kind)};
+ function replayRush(){
+  stop();progress=Math.max(0,(selected().breakout.start-6)/ticks);runAnimation();
+ }
+ find('.rushReplay').onclick=replayRush;
+ find('.rushAsk').onclick=()=>{
+  if(send.disabled)return;
+  manual=true;const draft=input.value;input.value='守方得球後為什麼這樣傳？隊友怎麼接應，對手怎麼回防？';form.requestSubmit();input.value=draft;
+ };
+ find('.outlet').onchange=()=>{
+  const original=!watchNew;
+  manual=true;route(target,kind);
+  if(original&&baseline.breakout){watchNew=false;review()}
+  if(selected().breakout)replayRush();
+ };
+ find('.rushDrill').onclick=()=>{
+  find('.drill').click();
+  if(!scenario.breakout&&baseline.breakout){watchNew=false;review()}
+  if(selected().breakout)replayRush();
+  else find('.reaction').textContent='這次守方沒有搶到反彈球。可換反彈方向，或到第 01 課從第 0 秒練習反攻。';
+ };
  find('.raceReplay').onclick=()=>{
   stop();progress=Math.max(0,(selected().scramble.first-4)/ticks);slowRace=true;runAnimation();
  };
