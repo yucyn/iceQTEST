@@ -279,6 +279,10 @@ function mountComparison(log,read,pause,main){
   if(!model||(!follow&&!manual&&!/這樣|這條|這個走法/.test(question)))open(question);
   manual=false;
   const active=model,info=context.replace(/說明焦點：[^。]+/, '說明焦點：'+(watchNew?'假設走位':'原走位'));find('.sendRoute').textContent='再問教練這個結果';
+  if(selected().scramble&&/反彈|補射|補位|爭球|解圍|球彈/.test(question)){
+   const only=(watchNew?'假設走位':'原走位')+'｜'+selected().summary;
+   return {scene:'門前爭球｜'+only+'｜',hint:only,replay(){if(model===active&&selected().scramble&&only.endsWith(selected().summary)){stop();progress=Math.max(0,(selected().scramble.first-4)/ticks);slowRace=true;runAnimation()}}};
+  }
   return {scene:'走位對照 '+start.toFixed(1)+'至'+(start+(end-start)*ticks/60).toFixed(1)+'秒。'+info+'優先比較兩組球權和出手事件，若結果相同也要說明。依實際事件解釋搶斷、改傳或射門原因與風險。不要加上未發生的事件。以假設語氣說明，沒有對手就不要假造。',hint:info,
    replay(){if(model===active&&context.replace(/說明焦點：[^。]+/,'')===info.replace(/說明焦點：[^。]+/,'')){progress=0;run()}}};
  }
