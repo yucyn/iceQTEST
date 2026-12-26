@@ -58,3 +58,15 @@ for(const rank of [0,1,2]){
 }
 assert.equal(nextSession(student).type,undefined);
 console.log('PASS grades, targeted reviews, retest and promotion through all levels');
+
+import {profile,skillsFor} from '../dist/ability.js';
+assert.ok(profile({history:[],exams:[]},bank).axes.every(a=>a.pct===null));
+const trial={history:[{idx:0,id:'C',ok:true,date:1},{idx:0,id:'C',ok:true,date:2}],exams:[]};
+for(const item of bank)assert.ok(skillsFor(item).every(i=>i>=0&&i<=4));
+const def=bank.findIndex(b=>b.uid==='intro/2');
+trial.history.push({idx:def,id:'B',ok:false,date:3},{idx:def,id:'B',ok:false,date:4});
+assert.equal(profile(trial,bank).axes[1].pct,0);
+assert.equal(profile(trial,bank).axes[2].pct,100);
+assert.ok(nextSession(trial).tasks.some(t=>t.focusSkill==='防守'));
+assert.equal(profile(student,bank).total,30);
+console.log('PASS radar, sample window and targeted scheduling');

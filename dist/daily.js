@@ -1,3 +1,4 @@
+import {skillsFor,profile,mountAbility} from './ability.js';
 import {COURSES,storageKey} from './lesson.js';
 import {readProgress} from './engine.js';
 
@@ -120,6 +121,8 @@ export function nextSession(data,level='自動',selected=''){
  const pending=data.exams.find(e=>!e.reviewed&&e.tasks.some(t=>!t.ok));
  if(pending&&(manual<0||manual===pending.rank)){
   const tasks=pending.tasks.filter(t=>!t.ok).map(({idx,uid,n,id})=>({idx,uid,n,id,weak:true}));
+  const weak=profile(data,bank).weak;
+  if(weak)tasks.sort((x,y)=>Number(skillsFor(bank[y.idx]).includes(weak.i))-Number(skillsFor(bank[x.idx]).includes(weak.i)));
   return {...round,rank:pending.rank,level:levels[pending.rank],tasks,type:'補強訓練',testIndex:data.exams.indexOf(pending)};
  }
  if(stage.ready&&!stage.complete&&rank===a.rank){
@@ -140,7 +143,20 @@ export function nextSession(data,level='自動',selected=''){
   }
   return round;
  }
- return plan(data.history,a.complete?level:levels[rank]);
+ const scheduled=plan(data.history,a.complete?level:levels[rank]);
+ const weak=profile(data,bank).weak;
+ if(weak&&manual<0){
+  const matches=t=>skillsFor(bank[t.idx]).includes(weak.i);
+  const eligible=a.choices.filter(t=>t.rank<=rank&&matches(t));
+  const need=eligible.sort((x,y)=>Number(y.weak)-Number(x.weak)||Number(x.passed)-Number(y.passed)||x.visits-y.visits)[0];
+  const slot=scheduled.tasks.findIndex(matches);
+  if(slot>=0)scheduled.tasks[slot].focusSkill=weak.name;
+  else if(need){
+   const c=need.candidates.slice().sort((x,y)=>Number(y.weak)-Number(x.weak)||x.priority-y.priority)[0];
+   scheduled.tasks[2]={...c,focusSkill:weak.name};
+  }
+ }
+ return scheduled;
 }
 const testing=r=>r.type==='階段測驗'||r.type==='階段重測';
 export function mountDaily(pause,request,offline){
@@ -176,6 +192,7 @@ export function mountDaily(pause,request,offline){
   else delete data.active;
  }
  const describe=b=>(b.focus?'初學':b.l.number)+' · '+topics[b.n]+(b.label&&b.label!==topics[b.n]?' / '+b.label:'');
+ const showAbility=mountAbility({bank,levels,data,launch,request,offline,describe});
  function roadmap(){
   const a=certification(data),auto=levels[a.rank];
   const container=document.querySelector('#dailyStages');
@@ -211,6 +228,7 @@ export function mountDaily(pause,request,offline){
   document.querySelector('#dailyLevel').disabled=!!data.active;
   const scheduled=data.active||nextSession(data,document.querySelector('#dailyLevel').value,picker.value);
   launch.textContent=(data.active?'繼續':'開始')+(scheduled.type?scheduled.level+scheduled.type:'今日訓練');
+  showAbility(profile(data,bank),scheduled);
   document.querySelector('#dailyStatus').textContent=data.active?'已完成 '+data.active.i+' / '+data.active.tasks.length+' 題':(data.last||'每次 3 段')+' · '+(scheduled.type?scheduled.level+scheduled.type:a.complete?'全課鞏固':'建議'+levels[a.rank])+' · '+main.length+' 個情境＋5 個初學單元';
  }
  picker.onchange=status;document.querySelector('#dailyLevel').onchange=status;
@@ -274,7 +292,7 @@ export function mountDaily(pause,request,offline){
   stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];
   rate=[.72,.9,1][run.rank];retry=!!task.miss;wrong=null;
   $('.dgSlow').textContent='慢放';$('.dgLesson').hidden=false;
-  $('.dgMeta').textContent=run.level+' · '+(run.type||(task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
+  $('.dgMeta').textContent=run.level+' · '+(run.type||(task.focusSkill?'補強'+task.focusSkill:task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
   $('.dgMeter').style.setProperty('--done',run.i*100/run.tasks.length+'%');
   $('h2').textContent=describe(bank[task.idx])+' · '+role.name;
   if(testing(run)){seq++;hint.textContent='5 題答對 4 題通過。每題只計第一次作答，交卷後查看分析。'}
@@ -360,7 +378,7 @@ export function mountDaily(pause,request,offline){
    choices.append(item);
   }
   const weak=run.tasks.filter(t=>exam?!t.ok:true).map(t=>topics[t.n]+' '+bank[t.idx].l.roles[t.id].job);
-  coach('階段評估。'+run.level+run.type+'，'+$('h2').textContent+'，'+text.textContent+'請依已判定結果給一個具體建議，不能變更分數或晉級結論。'+(weak.length?'補強重點：'+weak.join('、'):'全部正確，練習換位觀察。'));
+  coach('階段評估。'+profile(data,bank).summary+run.level+run.type+'，'+$('h2').textContent+'，'+text.textContent+'請依已判定結果給一個具體建議，不能變更分數或晉級結論。'+(weak.length?'補強重點：'+weak.join('、'):'全部正確，練習換位觀察。'));
   data.last=exam?run.level+' '+outcome.rating+' '+outcome.score+'/5':'已完成錯題補強';
   save();status();dialog.scrollTop=0;
   next.hidden=false;next.textContent='接著練 · '+route;
@@ -380,7 +398,7 @@ export function mountDaily(pause,request,offline){
    const item=document.createElement('p');item.textContent=(r.ok?'一次答對 · ':'重練完成 · ')+topics[r.n]+'　'+bank[r.idx].l.roles[r.id].job;
    choices.append(item);
   }
-  coach('課後分析，根據下列紀錄給下一次具體練習方法。'+text.textContent+choices.textContent);
+  coach('課後分析，根據下列紀錄給下一次具體練習方法。'+profile(data,bank).summary+text.textContent+choices.textContent);
   data.last='上次首次答對 '+score+'/3 · '+(missed.length?'下次優先複習 '+missed[0]:'繼續換位挑戰');
   const after=certification(data);
   const upcoming=nextSession(data);

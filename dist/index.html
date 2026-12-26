@@ -6,6 +6,20 @@
 <section id="today"><div><strong>AI 教練自主帶課</strong><small id="dailyStatus"></small></div>
 <label>程度 <select id="dailyLevel"><option>自動</option><option>入門</option><option>基礎</option><option>進階</option></select></label>
 <button id="dailyLaunch">開始今日訓練</button>
+<details id="abilityReport" style="width:100%;min-width:0"><summary style="cursor:pointer;font-weight:700">能力雷達圖與歷次測驗</summary>
+<div style="background:#f8fcfb;color:#163e43;border-radius:14px;margin-top:10px;padding:14px;line-height:1.6;overflow-wrap:anywhere">
+<b>五項走位判讀能力</b>
+<div class="abilityPlot" style="max-width:390px;margin:auto"></div>
+<div class="abilityNumbers"></div>
+<p style="font-size:13px">最近 30 題練習與測驗的首次答對率。每題依戰術主題計入一至兩項能力。每圈 25%，未測時只顯示已測的軸線。</p>
+<b>歷次階段測驗</b> <select aria-label="篩選測驗階段"><option value="all">全部</option><option value="0">入門</option><option value="1">基礎</option><option value="2">進階</option></select>
+<div class="examTrend" style="max-width:480px;margin:auto"></div><div style="font-size:13px">橫軸為測驗次序，虛線為通過門檻 4 分。不同階段不連線。</div>
+<button type="button" class="older">較早</button> <button type="button" class="newer">較新</button>
+<div class="examList" style="font-size:13px"></div><hr>
+<b>個人化補強</b><p class="abilityLocal"></p><p class="abilityPlan"></p>
+<button type="button" class="abilityAsk">請 AI 教練分析強弱</button>
+<p class="abilityAdvice" aria-live="polite"></p><button type="button" class="abilityGo"></button>
+</div></details>
 <details id="dailyPath" style="width:100%"><summary style="cursor:pointer">學習路線與指定課程</summary><div id="dailyStages"></div>
  <label>優先練習 <select id="dailyPick" style="display:block;width:100%;max-width:100%;min-width:0"><option value="">由教練安排</option></select></label>
  <small>每個情境至少一個位置首次答對，錯題下輪再驗收。全部通過且近期本階段首次答對率達三分之二，即可參加 5 題階段測驗。答對 4 題晉級，錯題安排補強，未通過要重測。A 級 5 題、B 級 4 題、C 級 2–3 題、D 級 0–1 題。評量範圍為動畫走位判讀。指定課程可自由練習。</small></details>
