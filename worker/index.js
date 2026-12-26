@@ -34,6 +34,14 @@ export default {
     const answer=result.response?.trim();
     return answer?Response.json({answer},{headers}):fail(503);
    }
+   if(scene.startsWith('每週計畫｜')){
+    const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:300,temperature:0.18,messages:[
+     {role:'system',content:'你是台灣冰球初學教練。依照本機排好的週計畫，用繁體中文提供三句個人化提示。先指出為何練本週主項，接著告訴學員動畫暫停前看哪位球員與哪條路線，最後給週末驗收目標。樣本不足只給觀察建議。不得改動排課或捏造數字、比分或能力，未測不當成零。限120字，純文字。'},
+     {role:'user',content:scene}
+    ]});
+    const answer=result.response?.trim();
+    return answer?Response.json({answer},{headers}):fail(503);
+   }
    if(scene.startsWith('能力分析｜')){
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:350,temperature:.12,messages:[
      {role:'system',content:'你是冰球戰術初學教練。用繁體中文約120字分析五項走位判讀，數字是答對題數除以作答題數，依已算出的優勢和補強項給具體觀察提示，連結下一堂練習。未測不能當零，單題不能斷定能力；同級測驗至少兩次才討論變化。只評估動畫判讀，不推論真人滑行。不要編造分數。'},

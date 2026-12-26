@@ -70,3 +70,24 @@ assert.equal(profile(trial,bank).axes[2].pct,100);
 assert.ok(nextSession(trial).tasks.some(t=>t.focusSkill==='防守'));
 assert.equal(profile(student,bank).total,30);
 console.log('PASS radar, sample window and targeted scheduling');
+
+import {calendar,buildWeek,completeWeek,weeklyTask} from '../dist/weekly.js';
+const cal=calendar(new Date(2026,11,31,23,59));
+assert.equal(cal.key,'2026-12-28');
+assert.equal(calendar(new Date(2027,0,3)).key,cal.key);
+const after=calendar(new Date(2027,0,4));assert.equal(after.prior,cal.key);
+const fresh={history:[],exams:[],weeks:{}};
+const w=fresh.weeks[cal.key]=buildWeek(fresh,bank,cal);
+assert.equal(w.schedule.length,7);
+for(const [i,day] of cal.days.entries()){
+ const session=weeklyTask(nextSession(fresh),bank,w,day,fresh);
+ assert.ok(session.tasks.some(t=>skillsFor(bank[t.idx]).includes(w.schedule[i])));
+ assert.equal(new Set(session.tasks.map(t=>t.uid)).size,3);
+ completeWeek(fresh,session,bank);completeWeek(fresh,session,bank);
+}
+assert.equal(Object.keys(w.done).length,7);
+const good=buildWeek(fresh,bank,after,w);
+for(const day of Object.values(w.done))for(const r of day.results)r.ok=false;
+const poor=buildWeek(fresh,bank,after,w);
+assert.ok(poor.schedule.filter(v=>v===w.focus).length>good.schedule.filter(v=>v===w.focus).length);
+console.log('PASS cross-year week, seven tasks, no duplicate completion and adaptive next week');

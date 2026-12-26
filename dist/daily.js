@@ -1,3 +1,4 @@
+import {weeklyUI,completeWeek} from './weekly.js';
 import {skillsFor,profile,mountAbility} from './ability.js';
 import {COURSES,storageKey} from './lesson.js';
 import {readProgress} from './engine.js';
@@ -223,10 +224,18 @@ export function mountDaily(pause,request,offline){
  function save(){
   try{localStorage.setItem(key,JSON.stringify(data))}catch{$('.dgSave').textContent='無法儲存，進度只在本頁保留。'}
  }
+ const week=weeklyUI({data,bank,save,request,offline,start:day=>{
+  document.querySelector('#dailyLevel').value='自動';picker.value='';begin(day);
+ }});
+ function selectRun(day){
+  const level=document.querySelector('#dailyLevel').value;
+  const scheduled=nextSession(data,level,picker.value);
+  return !picker.value&&level==='自動'?week.assign(scheduled,day):scheduled;
+ }
  function status(){
   const a=roadmap();
   document.querySelector('#dailyLevel').disabled=!!data.active;
-  const scheduled=data.active||nextSession(data,document.querySelector('#dailyLevel').value,picker.value);
+  const scheduled=data.active||selectRun();week.render(scheduled);
   launch.textContent=(data.active?'繼續':'開始')+(scheduled.type?scheduled.level+scheduled.type:'今日訓練');
   showAbility(profile(data,bank),scheduled);
   document.querySelector('#dailyStatus').textContent=data.active?'已完成 '+data.active.i+' / '+data.active.tasks.length+' 題':(data.last||'每次 3 段')+' · '+(scheduled.type?scheduled.level+scheduled.type:a.complete?'全課鞏固':'建議'+levels[a.rank])+' · '+main.length+' 個情境＋5 個初學單元';
@@ -364,7 +373,8 @@ export function mountDaily(pause,request,offline){
   else data.exams[run.testIndex].reviewed=true;
   delete data.active;
   document.querySelector('#dailyLevel').value='自動';picker.value='';
-  const following=nextSession(data);
+  completeWeek(data,run,bank);
+  const following=week.assign(nextSession(data));
   const route=following.level+' · '+(following.type||'走位練習');
   const verdict=outcome.passed?(run.rank===2?'全階段通過':'通過，晉級'+levels[run.rank+1]):'尚未通過，補強後重測';
   $('.dgMeta').textContent=run.level+' · '+run.type+'完成';
@@ -386,6 +396,7 @@ export function mountDaily(pause,request,offline){
   $('.dgClose').textContent='返回首頁';
  }
  function finish(){
+  completeWeek(data,run,bank);
   stop();mode='summary';$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
   const rows=data.history.slice(-3),score=rows.filter(r=>r.ok).length;
   const missed=rows.filter(r=>!r.ok).map(r=>topics[r.n]+'的'+bank[r.idx].l.roles[r.id].name);
@@ -401,10 +412,11 @@ export function mountDaily(pause,request,offline){
   coach('課後分析，根據下列紀錄給下一次具體練習方法。'+profile(data,bank).summary+text.textContent+choices.textContent);
   data.last='上次首次答對 '+score+'/3 · '+(missed.length?'下次優先複習 '+missed[0]:'繼續換位挑戰');
   const after=certification(data);
-  const upcoming=nextSession(data);
+  const upcoming=week.assign(nextSession(data));
   const note=document.createElement('p');
   note.textContent=(after.complete?'全階段達標，接著換位鞏固。':after.rank>run.rank?'已晉級'+levels[after.rank]+'。':'自動排課 · '+levels[after.rank]+'。')+'下輪安排：'+upcoming.tasks.map(x=>(x.weak?'複習 ':'')+topics[x.n]).join('、');
   if(upcoming.type)note.textContent='下一步：'+upcoming.level+upcoming.type+(testing(upcoming)?'，5 題答對 4 題通過。':'，先完成錯題練習。');
+  if(run.day)note.textContent=run.day+' 任務完成，本週已完成 '+Object.keys(data.weeks[run.week].done).length+'/7 天。'+note.textContent;
   choices.append(note);
   document.querySelector('#dailyLevel').value='自動';picker.value='';
   delete data.active;save();status();dialog.scrollTop=0;
@@ -413,8 +425,10 @@ export function mountDaily(pause,request,offline){
  $('.dgPlay').onclick=()=>playing?stop():play();
  $('.dgSlow').onclick=()=>{rate=rate===.45?1:.45;$('.dgSlow').textContent=rate===.45?'正常速度':'慢放'};
  $('.dgAgain').onclick=()=>{if(wrong)retry=true;intro()};
- launch.onclick=()=>{
-  pause();run=data.active||nextSession(data,document.querySelector('#dailyLevel').value,picker.value);
+ launch.onclick=()=>begin();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open)status()});
+ function begin(day){
+  pause();run=data.active||selectRun(day);
   data.active=run;save();status();dialog.showModal();$('.dgClose').textContent='稍後繼續';start();
  };
 }
