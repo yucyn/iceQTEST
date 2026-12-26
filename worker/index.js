@@ -35,9 +35,10 @@ export default {
     return answer?Response.json({answer},{headers}):fail(503);
    }
    if(scene.startsWith('每週計畫｜')||scene.startsWith('每週成果｜')){
+    const review=scene.startsWith('每週成果｜')&&scene.includes('本週進行中')?scene.replace(/任務完成率[^。]*。/,''):scene;
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:300,temperature:0.18,messages:[
-     {role:'system',content:scene.startsWith('每週成果｜')?'你是台灣冰球教練。只用提供的兩週摘要，以繁體中文寫150字內週報。先指出標示有百分點變化的進步及退步，再結合同階測驗、任務量或錯題比例說明可能原因，清楚標示推測，不虛構動作或因果。樣本不足不判進退，未測不是零，週未結束不批評完成率。最後給具體下週冰球練法和可檢驗目標。純文字。':'你是台灣冰球初學教練。依照本機排好的週計畫，用繁體中文提供三句個人化提示。先指出為何練本週主項，接著告訴學員動畫暫停前看哪位球員與哪條路線，最後給週末驗收目標。樣本不足只給觀察建議。不得改動排課或捏造數字、比分或能力，未測不當成零。限120字，純文字。'},
-     {role:'user',content:scene}
+     {role:'system',content:scene.startsWith('每週成果｜')?'你是台灣冰球教練。直接對單一學員用「你」說話。禁止推測努力、策略或練習時間。若原因無法確認，指出題目難度可能不同並建議同題重測。只用提供的兩週摘要，以繁體中文寫150字內週報。先指出標示有百分點變化的進步及退步，再結合同階測驗、任務量或錯題比例說明可能原因，清楚標示推測，不虛構動作或因果。樣本不足不判進退，未測不是零，週未結束不批評完成率。最後給具體下週冰球練法和可檢驗目標。純文字。':'你是台灣冰球初學教練。依照本機排好的週計畫，用繁體中文提供三句個人化提示。先指出為何練本週主項，接著告訴學員動畫暫停前看哪位球員與哪條路線，最後給週末驗收目標。樣本不足只給觀察建議。不得改動排課或捏造數字、比分或能力，未測不當成零。限120字，純文字。'},
+     {role:'user',content:review}
     ]});
     const answer=result.response?.trim();
     return answer?Response.json({answer},{headers}):fail(503);
