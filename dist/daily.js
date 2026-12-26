@@ -93,6 +93,56 @@ function plan(history,level,selected=''){
  for(const o of [...fresh,...reviews,...eligible.sort((a,b)=>a.visits-b.visits||a.order-b.order)])pick(o);
  return {tasks,rank,level:levels[rank],i:0};
 }
+export function grade(tasks){
+ const score=tasks.filter(t=>t.ok).length;
+ return {score,passed:score>=4,rating:score===5?'A · 熟練':score===4?'B · 達標':score>=2?'C · 待加強':'D · 重建基礎'};
+}
+function certification(data){
+ const a=assess(data.history);
+ a.stages.forEach((s,i)=>{
+  const tests=data.exams.filter(e=>e.rank===i);
+  s.last=tests.at(-1);s.attempts=tests.length;
+  s.ready=s.complete||!!s.last;
+  s.complete=!!s.last?.passed;
+ });
+ a.rank=a.stages.findIndex(s=>!s.complete);
+ a.complete=a.rank<0;
+ if(a.complete)a.rank=2;
+ return a;
+}
+export function nextSession(data,level='自動',selected=''){
+ const a=certification(data);
+ const manual=levels.indexOf(level);
+ const rank=manual<0?a.rank:manual;
+ const stage=a.stages[rank],last=stage.last;
+ if(selected)return plan(data.history,level,selected);
+ const round={rank,level:levels[rank],i:0,tasks:[]};
+ const pending=data.exams.find(e=>!e.reviewed&&e.tasks.some(t=>!t.ok));
+ if(pending&&(manual<0||manual===pending.rank)){
+  const tasks=pending.tasks.filter(t=>!t.ok).map(({idx,uid,n,id})=>({idx,uid,n,id,weak:true}));
+  return {...round,rank:pending.rank,level:levels[pending.rank],tasks,type:'補強訓練',testIndex:data.exams.indexOf(pending)};
+ }
+ if(stage.ready&&!stage.complete&&rank===a.rank){
+  round.type=last?'階段重測':'階段測驗';
+  const pool=a.choices.filter(c=>c.rank===rank);
+  const add=c=>{
+   if(round.tasks.length===5||round.tasks.some(t=>t.idx===c.idx))return;
+   const {idx,uid,n,id}=c;
+   round.tasks.push({idx,uid,n,id});
+  };
+  if(last)for(const t of last.tasks)if(!t.ok)add(t);
+  const offset=(stage.attempts*3)%pool.length;
+  const ordered=pool.slice(offset).concat(pool.slice(0,offset));
+  for(const unique of [true,false])for(const c of ordered){
+   if(unique&&round.tasks.some(t=>t.n===c.n))continue;
+   const candidates=c.candidates.slice().sort((x,y)=>y.visits-x.visits||x.priority-y.priority);
+   add(candidates[0]);
+  }
+  return round;
+ }
+ return plan(data.history,a.complete?level:levels[rank]);
+}
+const testing=r=>r.type==='階段測驗'||r.type==='階段重測';
 export function mountDaily(pause,request,offline){
  const launch=document.querySelector('#dailyLaunch');
  const dialog=document.createElement('dialog');
@@ -119,20 +169,26 @@ export function mountDaily(pause,request,offline){
   return b&&Object.hasOwn(b.l.roles,item.id)?{...item,idx,uid:b.uid,n:b.n}:null;
  };
  data.history=data.history.map(resolve).filter(Boolean);
+ data.exams=(data.exams||[]).map(e=>({...e,tasks:e.tasks.map(resolve)})).filter(e=>e.tasks.length===5&&e.tasks.every(Boolean));
  if(data.active){
   const tasks=data.active.tasks?.map(resolve);
-  if(tasks?.length===3&&tasks.every(Boolean)&&[0,1,2].includes(data.active.i))data.active.tasks=tasks;
+  if(tasks?.length>0&&tasks.length<=5&&tasks.every(Boolean)&&data.active.i>=0&&data.active.i<tasks.length)data.active.tasks=tasks;
   else delete data.active;
  }
  const describe=b=>(b.focus?'初學':b.l.number)+' · '+topics[b.n]+(b.label&&b.label!==topics[b.n]?' / '+b.label:'');
  function roadmap(){
-  const a=assess(data.history),auto=levels[a.rank];
+  const a=certification(data),auto=levels[a.rank];
   const container=document.querySelector('#dailyStages');
   container.replaceChildren();
   for(const [rank,s] of a.stages.entries()){
    const row=document.createElement('div');
    row.style.margin='10px 0';
    row.textContent=levels[rank]+'　'+s.passed+'/'+s.total+' 情境通過　'+(s.complete?'已達標':s.weak?'待複習 '+s.weak+' 題':s.recent.length?'最近答對 '+s.right+'/'+s.recent.length:s.passed?'繼續練習':'尚未練習');
+   if(s.last){
+    row.textContent=levels[rank]+' · '+s.last.rating+'　'+s.last.score+'/5 · 第 '+s.attempts+' 次測驗';
+    const needs=s.last.tasks.filter(t=>!t.ok).map(t=>topics[t.n]+'（'+bank[t.idx].l.roles[t.id].name+'）');
+    if(needs.length)row.textContent+=(s.last.reviewed?' · 已補強 ':' · 待補強 ')+needs.join('、');
+   }else if(s.ready)row.textContent=levels[rank]+(a.rank===rank?' · 已可測驗':' · 已完成練習，依序測驗');
    container.append(row);
   }
   const prev=picker.value;
@@ -153,9 +209,11 @@ export function mountDaily(pause,request,offline){
  function status(){
   const a=roadmap();
   document.querySelector('#dailyLevel').disabled=!!data.active;
-  launch.textContent=data.active?'繼續今日訓練':'開始今日訓練';
-  document.querySelector('#dailyStatus').textContent=data.active?'已完成 '+data.active.i+' / 3 段':(data.last||'每次 3 段')+' · '+(a.complete?'全課鞏固':'建議'+levels[a.rank])+' · '+main.length+' 個情境＋5 個初學單元';
+  const scheduled=data.active||nextSession(data,document.querySelector('#dailyLevel').value,picker.value);
+  launch.textContent=(data.active?'繼續':'開始')+(scheduled.type?scheduled.level+scheduled.type:'今日訓練');
+  document.querySelector('#dailyStatus').textContent=data.active?'已完成 '+data.active.i+' / '+data.active.tasks.length+' 題':(data.last||'每次 3 段')+' · '+(scheduled.type?scheduled.level+scheduled.type:a.complete?'全課鞏固':'建議'+levels[a.rank])+' · '+main.length+' 個情境＋5 個初學單元';
  }
+ picker.onchange=status;document.querySelector('#dailyLevel').onchange=status;
  status();
  function stop(){cancelAnimationFrame(frame);playing=false;$('.dgPlay').textContent='播放'}
  dialog.onclose=()=>{stop();seq++;status()};
@@ -193,7 +251,8 @@ export function mountDaily(pause,request,offline){
    paint();
    if(mode==='intro'){
     const k=l.phases.findIndex(p=>p.start<=t&&p.end>t);
-    text.textContent='看橘色的'+role.name+'。'+(role.tasks?.[k]||l.phases[k]?.body||role.watch);
+    if(testing(run))text.textContent='觀察橘色的'+role.name+'和冰球，預判下一步。';
+    else text.textContent='看橘色的'+role.name+'。'+(role.tasks?.[k]||l.phases[k]?.body||role.watch);
    }
    if(t>=end){stop();if(mode==='intro')ask();else feedback();return}
    frame=requestAnimationFrame(step);
@@ -215,10 +274,11 @@ export function mountDaily(pause,request,offline){
   stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];
   rate=[.72,.9,1][run.rank];retry=!!task.miss;wrong=null;
   $('.dgSlow').textContent='慢放';$('.dgLesson').hidden=false;
-  $('.dgMeta').textContent=run.level+' · 第 '+(run.i+1)+' / 3 段 · '+(task.weak?'弱點複習':task.done?'鞏固練習':'新練習');
-  $('.dgMeter').style.setProperty('--done',run.i*100/3+'%');
+  $('.dgMeta').textContent=run.level+' · '+(run.type||(task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
+  $('.dgMeter').style.setProperty('--done',run.i*100/run.tasks.length+'%');
   $('h2').textContent=describe(bank[task.idx])+' · '+role.name;
-  coach('觀察提示，不能說出下一步或答案。程度'+run.level+'，主題'+topics[task.n]+'，角色'+role.name+'，觀察重點'+role.watch+'，第一階段'+l.phases[0].body);
+  if(testing(run)){seq++;hint.textContent='5 題答對 4 題通過。每題只計第一次作答，交卷後查看分析。'}
+  else coach('觀察提示，不能說出下一步或答案。程度'+run.level+'，主題'+topics[task.n]+'，角色'+role.name+'，觀察重點'+role.watch+'，第一階段'+l.phases[0].body);
   intro();
  }
  function intro(){
@@ -246,6 +306,11 @@ export function mountDaily(pause,request,offline){
    b.onclick=()=>{
     if(mode!=='ask')return;
     const ok=p===goal;
+    if(testing(run)){
+     task.ok=ok;run.i++;mode='answered';
+     if(run.i===run.tasks.length)finishAssessment();else{save();start()}
+     return;
+    }
     if(!ok){task.miss=true;save()}
     wrong=ok?null:p;
     choices.replaceChildren();mode='demo';$('.dgPlay').disabled=false;
@@ -261,13 +326,46 @@ export function mountDaily(pause,request,offline){
  function feedback(){
   mode='feedback';$('.dgPlay').disabled=true;
   text.textContent=(wrong?'你的選點與示範不同。':'完成！')+role.why+(wrong?' '+role.risk:'');
-  next.hidden=false;next.textContent=wrong?'重練這一題':run.i===2?'看今日分析':'下一段';
+  next.hidden=false;next.textContent=wrong?'重練這一題':run.i===run.tasks.length-1?'看今日分析':'下一段';
   next.onclick=()=>{
    if(wrong){retry=true;intro();return}
+   if(run.type==='補強訓練'){
+    run.i++;if(run.i===run.tasks.length)finishAssessment();else{save();start()}
+    return;
+   }
    const row={uid:bank[task.idx].uid,idx:task.idx,n:task.n,id,ok:!task.miss,date:Date.now()};
    data.history.push(row);run.i++;
    if(run.i<3){save();start()}else finish();
   };
+ }
+ function finishAssessment(){
+  stop();mode='summary';$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
+  const exam=testing(run);
+  const outcome=grade(run.tasks);
+  if(exam)data.exams.push({...outcome,rank:run.rank,date:Date.now(),tasks:run.tasks,reviewed:outcome.score===5});
+  else data.exams[run.testIndex].reviewed=true;
+  delete data.active;
+  document.querySelector('#dailyLevel').value='自動';picker.value='';
+  const following=nextSession(data);
+  const route=following.level+' · '+(following.type||'走位練習');
+  const verdict=outcome.passed?(run.rank===2?'全階段通過':'通過，晉級'+levels[run.rank+1]):'尚未通過，補強後重測';
+  $('.dgMeta').textContent=run.level+' · '+run.type+'完成';
+  $('h2').textContent=exam?outcome.rating+'　'+outcome.score+'/5':'已完成 '+run.tasks.length+' 項補強';
+  text.textContent=(exam?verdict+'。每題僅計第一次作答。':'已完成錯題示範與重練。')+'接下來：'+route+'。';
+  choices.replaceChildren();
+  for(const t of run.tasks){
+   const item=document.createElement('p'),r=bank[t.idx].l.roles[t.id];
+   item.textContent=(exam?t.ok?'✓ 答對 · ':'補強 · ':'✓ 已練習 · ')+topics[t.n]+' / '+r.name+'　'+r.job;
+   if(exam&&!t.ok)item.textContent+='。'+r.why;
+   choices.append(item);
+  }
+  const weak=run.tasks.filter(t=>exam?!t.ok:true).map(t=>topics[t.n]+' '+bank[t.idx].l.roles[t.id].job);
+  coach('階段評估。'+run.level+run.type+'，'+$('h2').textContent+'，'+text.textContent+'請依已判定結果給一個具體建議，不能變更分數或晉級結論。'+(weak.length?'補強重點：'+weak.join('、'):'全部正確，練習換位觀察。'));
+  data.last=exam?run.level+' '+outcome.rating+' '+outcome.score+'/5':'已完成錯題補強';
+  save();status();dialog.scrollTop=0;
+  next.hidden=false;next.textContent='接著練 · '+route;
+  next.onclick=()=>{run=following;data.active=run;save();status();$('.dgClose').textContent='稍後繼續';start()};
+  $('.dgClose').textContent='返回首頁';
  }
  function finish(){
   stop();mode='summary';$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
@@ -284,20 +382,21 @@ export function mountDaily(pause,request,offline){
   }
   coach('課後分析，根據下列紀錄給下一次具體練習方法。'+text.textContent+choices.textContent);
   data.last='上次首次答對 '+score+'/3 · '+(missed.length?'下次優先複習 '+missed[0]:'繼續換位挑戰');
-  const after=assess(data.history);
-  const upcoming=plan(data.history,'自動');
+  const after=certification(data);
+  const upcoming=nextSession(data);
   const note=document.createElement('p');
   note.textContent=(after.complete?'全階段達標，接著換位鞏固。':after.rank>run.rank?'已晉級'+levels[after.rank]+'。':'自動排課 · '+levels[after.rank]+'。')+'下輪安排：'+upcoming.tasks.map(x=>(x.weak?'複習 ':'')+topics[x.n]).join('、');
+  if(upcoming.type)note.textContent='下一步：'+upcoming.level+upcoming.type+(testing(upcoming)?'，5 題答對 4 題通過。':'，先完成錯題練習。');
   choices.append(note);
   document.querySelector('#dailyLevel').value='自動';picker.value='';
   delete data.active;save();status();dialog.scrollTop=0;
-  next.textContent='完成並返回';next.onclick=()=>dialog.close();$('.dgClose').textContent='關閉';
+  next.textContent=upcoming.type?'開始'+upcoming.type:'完成並返回';next.onclick=()=>{if(!upcoming.type){dialog.close();return}run=upcoming;data.active=run;save();status();$('.dgClose').textContent='稍後繼續';start()};$('.dgClose').textContent='關閉';
  }
  $('.dgPlay').onclick=()=>playing?stop():play();
  $('.dgSlow').onclick=()=>{rate=rate===.45?1:.45;$('.dgSlow').textContent=rate===.45?'正常速度':'慢放'};
  $('.dgAgain').onclick=()=>{if(wrong)retry=true;intro()};
  launch.onclick=()=>{
-  pause();run=data.active||plan(data.history,document.querySelector('#dailyLevel').value,picker.value);
+  pause();run=data.active||nextSession(data,document.querySelector('#dailyLevel').value,picker.value);
   data.active=run;save();status();dialog.showModal();$('.dgClose').textContent='稍後繼續';start();
  };
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bank,plan,assess,puck,point} from '../dist/daily.js';
+import {grade,nextSession,bank,plan,assess,puck,point} from '../dist/daily.js';
 import {COURSES,activateLesson} from '../dist/lesson.js';
 import {puck as original} from '../dist/engine.js';
 assert.equal(bank.length,COURSES.reduce((count,c)=>count+c.cases.length,0)+7);
@@ -32,3 +32,29 @@ assert.equal(seen.size,3);
 assert.ok(assess(history).complete);
 assert.equal(new Set(history.map(r=>r.uid)).size,bank.length);
 console.log('PASS',bank.length,assess(history).stages.map(s=>s.total),history.length/3);
+
+const student={history,exams:[]};
+for(let i=0;i<=5;i++){
+ const result=grade(Array.from({length:5},(_,j)=>({ok:j<i})));
+ assert.equal(result.passed,i>=4);
+ assert.equal(result.rating[0],'DDCCBA'[i]);
+}
+for(const rank of [0,1,2]){
+ const session=nextSession(student);
+ assert.equal(session.type,'階段測驗');
+ assert.equal(session.rank,rank);
+ assert.equal(new Set(session.tasks.map(t=>t.uid)).size,5);
+ const tasks=session.tasks.map((t,i)=>({...t,ok:i>=2}));
+ student.exams.push({tasks,rank,...grade(tasks)});
+ const retry=nextSession(student);
+ assert.equal(retry.type,'補強訓練');
+ assert.deepEqual(retry.tasks.map(x=>x.uid),tasks.slice(0,2).map(x=>x.uid));
+ student.exams.at(-1).reviewed=true;
+ const retest=nextSession(student);
+ assert.equal(retest.type,'階段重測');
+ assert.deepEqual(retest.tasks.slice(0,2).map(x=>x.uid),retry.tasks.map(x=>x.uid));
+ const passed=retest.tasks.map(t=>({...t,ok:true}));
+ student.exams.push({rank,tasks:passed,...grade(passed),reviewed:true});
+}
+assert.equal(nextSession(student).type,undefined);
+console.log('PASS grades, targeted reviews, retest and promotion through all levels');

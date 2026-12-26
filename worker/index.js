@@ -34,6 +34,14 @@ export default {
     const answer=result.response?.trim();
     return answer?Response.json({answer},{headers}):fail(503);
    }
+   if(scene.startsWith('自主帶課｜階段評估')){
+    const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:230,temperature:.12,messages:[
+     {role:'system',content:'你是冰球走位教練。依提供的評級和錯題評估學員，不可改變晉級結論。用繁體中文兩句解釋本階段表現及下一步練法。先說一項最該加強的走位，給具體觀察或操作提示。全對時肯定成績並建議換位觀察。補強完成不等於通過重測。不要杜撰學員做了什麼、推論冰上實戰能力或新增分數。'},
+     {role:'user',content:scene}
+    ]});
+    const answer=result.response?.trim();
+    return answer?Response.json({answer},{headers}):fail(503);
+   }
    if(scene.startsWith('自主帶課｜')){
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:220,temperature:.15,messages:[
      {role:'system',content:'你是台灣冰球初學教練。只根據給定教材，直接對學員說一句具體、親切的繁體中文提示，限55字。觀察提示階段只引導先看球與隊友，不能洩漏下一步。訂正時解釋空間或接應原因，不猜學員選點。課後給一個可操作練習，不杜撰統計或結果。不用座標或標題。'},
