@@ -224,7 +224,7 @@ export function mountDaily(pause,request,offline){
  function save(){
   try{localStorage.setItem(key,JSON.stringify(data))}catch{$('.dgSave').textContent='無法儲存，進度只在本頁保留。'}
  }
- const week=weeklyUI({data,bank,save,request,offline,start:day=>{
+ const week=weeklyUI({certification,data,bank,save,request,offline,start:day=>{
   document.querySelector('#dailyLevel').value='自動';picker.value='';begin(day);
  }});
  function selectRun(day){

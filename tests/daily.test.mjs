@@ -105,3 +105,14 @@ import {monthStats,monthPlan} from '../dist/weekly.js';
  assert.equal(dec.axes[0].low,2);assert.equal(jan.axes[0].pct,100);assert.equal(monthPlan(dec)[0],0);
  console.log('PASS monthly split and recurring focus');
 }
+
+import {quarterStats,quarterKey} from '../dist/weekly.js';
+{
+ assert.equal(quarterKey('2026-12'),'2026-10');
+ assert.equal(quarterKey('2027-01'),'2027-01');
+ const idx=bank.findIndex(b=>b.l.number==='12');
+ const history=['2025-10-15','2025-11-10','2025-12-31','2026-01-01'].map(day=>({idx,date:new Date(day+'T12:00:00').getTime(),ok:false}));
+ const stats=quarterStats({history,weeks:{},exams:[{rank:0,date:history[1].date,tasks:[],score:4}]},bank,'2025-10');
+ assert.equal(stats.axes[0].count,3);assert.deepEqual(stats.tests[0],[4]);assert.equal(stats.plan[0],0);
+ console.log('PASS quarterly boundaries, exams and next-quarter focus');
+}
