@@ -1,3 +1,4 @@
+import {remember,restoreConcepts,situation,conceptName} from './recall.js';
 import {dueUnit,scheduleReview,recordDecision,variation,repair,reasons,prompts} from './decision-practice.js';
 import {byCode} from './curriculum.js';
 import {weeklyUI,completeWeek} from './weekly.js';
@@ -201,6 +202,7 @@ export function mountDaily(pause,request,offline){
   const idx=item.uid?byUID.get(item.uid):item.idx,b=bank[idx];
   return b&&Object.hasOwn(b.l.roles,item.id)?{...item,idx,uid:b.uid,n:b.n}:null;
  };
+ restoreConcepts(data,bank);
  data.history=data.history.map(resolve).filter(Boolean);
  data.exams=(data.exams||[]).map(e=>({...e,tasks:e.tasks.map(resolve)})).filter(e=>e.tasks.length===5&&e.tasks.every(Boolean));
  if(data.active){
@@ -508,7 +510,7 @@ export function mountDaily(pause,request,offline){
   lastTurn='';input.value='';reply.textContent='';stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];
   rate=task.reviewReason===1?.52:[.72,.9,1][run.rank];retry=!!task.miss;wrong=null;
   $('.dgSlow').textContent='慢放';$('.dgLesson').hidden=false;
-  $('.dgMeta').textContent=run.level+' · '+(run.type||(task.reviewReason!=null?'換情境複習':task.focusSkill?'補強'+task.focusSkill:task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
+  $('.dgMeta').textContent=run.level+' · '+(run.type||(task.recall?'跨日複習 '+task.recall.round+' · '+conceptName(task.recall.group):task.reviewReason!=null?'換情境複習':task.focusSkill?'補強'+task.focusSkill:task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
   $('.dgMeter').style.setProperty('--done',run.i*100/run.tasks.length+'%');
   $('h2').textContent=describe(bank[task.idx])+' · '+role.name;
   if(task.check){interaction();return}
@@ -599,7 +601,7 @@ export function mountDaily(pause,request,offline){
    const timeout=setTimeout(()=>ctrl.abort(),20000);
    note.textContent='教練正在看你的理由…';send.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
    next.hidden=true;
-   const scene='走位理由｜'+topics[task.n]+'。情境：'+v.q+'。建議：'+v.yes+'。依據：'+v.why+'。學員選：'+(c.action?v.yes:v.no);
+   const scene='走位理由｜'+(task.recall?'跨日驗收，觀察'+conceptName(task.recall.group)+'，本次角色'+role.name+'。':'')+topics[task.n]+'。情境：'+v.q+'。建議：'+v.yes+'。依據：'+v.why+'。學員選：'+(c.action?v.yes:v.no);
    try{
     const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:value,scene:scene.slice(0,850)})});
     if(!res.ok)throw Error();
@@ -666,7 +668,7 @@ export function mountDaily(pause,request,offline){
  function interaction(){
   stopWhy();silence();
   const g=bank[task.idx].guide,c=task.check;
-  const v=variation(g,c.variant);
+  const v=task.recall&&!c.second?situation(task.recall.key):variation(g,c.variant);
   mode='transfer';stage('④ 換個情況');stop();seq++;hint.textContent=g.practice;
   $('.dgLesson').hidden=true;
   $('h2').textContent=topics[task.n];
@@ -721,10 +723,13 @@ export function mountDaily(pause,request,offline){
   }
   const revisit=c.failed||c.missedMotion;
   if(!c.saved){
-   recordDecision(data,g.code,c);c.saved=true;save();
+   remember(data,bank,task,c);
+   if(!task.recall)recordDecision(data,g.code,c);
+   c.saved=true;save();
   }
   $('.dgTop b').textContent=c.second&&c.explanation&&c.action?'換題答對 · 下次再複習':revisit?'下次換情境複習':'走位與理由都答對';
-  text.textContent=(c.feedback&&c.explanation?c.feedback+'。':'')+(c.action?'選擇正確。':'建議選「'+v.yes+'」。')+(c.explanation?'判斷依據正確。':'再看一次條件。')+v.why+'。'+(revisit?'下次會換個條件再確認。':'');
+  text.textContent=(c.feedback&&c.explanation?c.feedback+'。':'')+(c.action?'選擇正確。':'建議選「'+v.yes+'」。')+(c.explanation?'判斷依據正確。':'再看一次條件。')+v.why+'。'+(c.recallNote||(revisit?'下次會換個條件再確認。':''));
+  if(task.recall)$('.dgTop b').textContent=c.usedChoices?'選項練習 · 待口述或打字驗收':revisit?'換位置後再練':'跨日驗收通過';
   const box=$('.dgTransfer');box.hidden=false;box.style.display='block';
   box.replaceChildren();
   const detail=document.createElement('details'),label=document.createElement('summary');
@@ -798,7 +803,9 @@ export function mountDaily(pause,request,offline){
   $('h2').textContent='動畫預判首次答對 '+score+' / 3';
   text.textContent=(missed.length?'已重練成功：'+missed.join('、')+'。':'三段動畫預判都一次答對。')+(weak.miss?'最近 '+recent.length+' 題中，「'+weak.topic+'」有 '+weak.miss+' 題需要重練。':'接著可以換位置練習。');
   const checks=run.tasks.filter(x=>x.check);
+  const notes=[...new Set(checks.map(x=>x.check.recallNote).filter(Boolean))];
   if(checks.length)text.textContent+=' 變化題走位和理由都答對 '+checks.filter(x=>!x.check.failed).length+' / '+checks.length+'。'+(checks.some(x=>x.check.failed||x.check.missedMotion)?'已排入換情境複習。':'');
+  if(notes.length)text.textContent+=' '+notes.join(' ');
   choices.replaceChildren();
   for(const r of rows){
    const item=document.createElement('p');item.textContent=(r.ok?'一次答對 · ':'重練完成 · ')+topics[r.n]+'　'+bank[r.idx].l.roles[r.id].job;

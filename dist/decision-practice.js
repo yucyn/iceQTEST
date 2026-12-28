@@ -1,3 +1,4 @@
+import {recallDue,conceptFor} from './recall.js';
 // Alternate cases are deliberately keyed by stable curriculum code.
 export const variants=new Map(`B1|傳完球後，守方轉頭看球，門前沒人跟你。怎麼做|切進空檔亮桿|原地等球回來|對手失去對你的視線|傳完球必須直線前進
 B2|兩條接應線已分開，但近端隊友被貼住。先找誰|遠端線路清楚的隊友|最近的隊友|防守桿碰不到那條傳線|距離越遠一定越好
@@ -50,21 +51,33 @@ B5|攻擊方向沒變，但防守桿從中間移到邊路。重新看哪裡|剛�
 export const reasons=['只注意球，漏看其他人','沒看出該何時移動','不確定，靠猜的'];
 export const prompts=['先找防守者和能接球的隊友，再看球。','先看變化前後的差別，再決定何時動。','先排除一個選項，想想這樣走會漏掉哪條線。'];
 export function dueUnit(data,bank,rank){
+ const recall=recallDue(data,bank,rank);
+ if(recall)return {recall};
  const due=[];
  const seen=new Set();
  for(const b of bank){
   const code=b.guide?.code;
   if(!code||seen.has(code)||b.rank>rank)continue;
   seen.add(code);
+  if(data.concepts?.[conceptFor(code)]?.next)continue;
   let local;
   try{local=JSON.parse(localStorage.getItem('courtIQ.transfer.v1.'+code))}catch{}
   const r=data.checks?.[code];
+  const completed=data.concepts?.[conceptFor(code)]?.completed;
+  if(completed&&r&&r.when<=completed&&r.due)continue;
   if(r?.due||local?.last===false)due.push({code,when:r?.when||0,reason:r?.reason??2});
  }
  return due.sort((a,b)=>a.when-b.when)[0];
 }
 export function scheduleReview(session,bank,due){
  if(!due)return session;
+ if(due.recall){
+  const recall=due.recall,idx=bank.findIndex(b=>b.uid===recall.uid);
+  const found=session.tasks.findIndex(t=>t.idx===idx);
+  if(found>=0)session.tasks.splice(found,1);else session.tasks.pop();
+  session.tasks.unshift({idx,n:bank[idx].n,id:recall.id,uid:recall.uid,recall,weak:true,reviewReason:recall.reason});
+  return session;
+ }
  const existing=session.tasks.findIndex(t=>bank[t.idx].guide?.code===due.code);
  const idx=bank.findIndex(b=>b.guide?.code===due.code);
  if(idx<0)return session;

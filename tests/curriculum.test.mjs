@@ -31,3 +31,40 @@ for(const item of route){
  assert.equal(dueUnit(data,bank,2),undefined);
 }
 console.log('PASS 45 paired decisions, 135 repair prompts and review completion');
+import {remember,recallDue,localDay,conceptFor,situation,restoreConcepts} from '../dist/recall.js';
+import {weeklyTask,calendar,buildWeek} from '../dist/weekly.js';
+{
+ const at=d=>new Date(2026,11,29+d,12).getTime();
+ const clear={action:true,explanation:true,grade:'clear'};
+ for(const lesson of route){
+  const idx=bank.findIndex(b=>b.guide.code===lesson.code),b=bank[idx];
+  const data={history:[],exams:[]},task={idx,id:b.focus||b.l.defaultRole};
+  const fail=()=>({failed:true,action:true,explanation:false,reason:0,grade:'wrong'});
+  assert.ok(conceptFor(lesson.code)>=0);
+  remember(data,bank,task,fail(),at(0));
+  assert.equal(recallDue(data,bank,b.rank,at(5)),undefined);
+  remember(data,bank,task,fail(),at(1));
+  assert.equal(recallDue(data,bank,b.rank,at(3)),undefined);
+  const first=recallDue(data,bank,b.rank,at(4));
+  assert.notEqual(first.uid,b.uid);assert.notEqual(first.id,task.id);
+  const session=scheduleReview(nextSession({history:[],exams:[]}),bank,{recall:first});
+  const cal=calendar(new Date(at(4)));
+  weeklyTask(session,bank,buildWeek(data,bank,cal),cal.today,data);
+  assert.ok(session.tasks[0].recall);
+  assert.equal(new Set(session.tasks.map(t=>t.idx)).size,3);
+  remember(data,bank,session.tasks[0],{...clear},at(4));
+  assert.equal(recallDue(data,bank,b.rank,at(10)),undefined);
+  const second=recallDue(data,bank,b.rank,at(11));
+  assert.notEqual(second.id,first.id);assert.notEqual(second.uid,first.uid);
+  assert.notEqual(situation(second.key).q,situation(first.key).q);
+  const next=scheduleReview(nextSession({history:[],exams:[]}),bank,{recall:second}).tasks[0];
+  const copy=structuredClone(data);
+  remember(copy,bank,next,{...clear,usedChoices:true},at(11));
+  assert.ok(recallDue(copy,bank,b.rank,at(14)));
+  remember(data,bank,next,{...clear},at(11));
+  assert.equal(recallDue(data,bank,b.rank,at(19)),undefined);
+  remember(copy,bank,next,fail(),at(14));
+  assert.equal(copy.concepts[first.group].next,localDay(at(16)));
+ }
+ console.log('PASS 45 cross-role reviews, calendar rollover, retry and two independent verifications');
+}
