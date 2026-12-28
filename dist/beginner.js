@@ -26,6 +26,10 @@ function draw(){
    '<path d="M198 13V327" stroke="#a0c2e6" stroke-width="5"/><path d="M55 20V320" stroke="#e6abb2"/><path d="M55 137a33 33 0 0 1 0 66" fill="#b9dfef"/><path d="M55 145H32V195H55Z" fill="white" stroke="#c4545a" stroke-width="4"/>')+'</g>';
  }
  const pos=paths.map(path=>point(path,t));
+ if(unit===4&&!locked){
+  const [a,b]=[[0,2],[1,4],[0,1]][round];
+  out+='<line x1="'+pos[a][0]+'" y1="'+pos[a][1]+'" x2="'+pos[b][0]+'" y2="'+pos[b][1]+'" stroke="'+(wrong?'#ba3929':'#00856c')+'" stroke-width="4" stroke-dasharray="6 4"/>';
+ }
  if(unit===1||unit===4&&round===0)out+='<polygon points="'+pos.slice(0,3).join(' ')+'" fill="#138b8b15" stroke="#268982" stroke-dasharray="6 6" stroke-width="2"/>';
  if(trails)paths.forEach((path,i)=>{
   const pts=[0,1,2].filter(n=>n<t).map(n=>point(path,n)).concat([pos[i]]);
@@ -96,12 +100,12 @@ function lesson(n,r=0){
  else [0,1].forEach(i=>{
   const b=button(p.quiz[i+1],()=>{
    if(i!==p.quiz[3]){
-    attempted=true;b.disabled=true;answer.textContent='再試一次。'+p.error;
+    attempted=true;b.disabled=true;answer.textContent='看錯誤示範，再選一次。'+p.error;
     locked=false;demo(true);return;
    }
    if(!attempted)score++;
    locked=false;choices.replaceChildren();
-   answer.textContent='答對了！'+p.quiz[4]+(r===2?'　首次答對 '+score+' / 3 題。':'');
+   answer.textContent='答對了！'+p.quiz[4]+(r===2?'　首次答對 '+score+' / 3 題。請再說一次防守者封住哪一條線。':'');
    next.hidden=originalDetails.hidden=false;
    next.textContent=r===2?'再測一次 ↻':'下一題 →';
    next.onclick=()=>lesson(4,(r+1)%3);demo(false);

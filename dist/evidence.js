@@ -5,6 +5,25 @@ const coach=hc+'Coaching/u9-program/downloads/2022/coach-1%20-skills-and-key-tea
 const canada=hc+'Players/Downloads/high_performance_u17_technical_package_e.pdf#page=8';
 const usa='https://portal.usahockey.com/cx/hockey-development-coordinator/coaching-development/checking_manual.pdf#page=';
 export const facts={
+ scanCase:['NHL · 全明星賽追蹤分析','https://www.nhl.com/news/nhl-puck-player-tracking-system-trial-run-at-all-star-game-304264280','防守者擠到同側時，另一名攻方滑向門前。做走位測驗時，除看球以外，試著指出誰在保護球門。',/走位測驗|防守擠/i],
+ rebuild:['Hockey Canada 第 14 頁 · 中區重整','https://cdn.hockeycanada.ca/hockey-canada/Hockey-Programs/Players/Downloads/2020/developing-defence-overview-e.pdf#page=14','後衛先讀壓力和接應。橫傳給搭檔後留在下方支援，往前傳出才跟上。爭球還沒控穩就先支援搶球。',/中區重整|爭球重組|中鋒回繞/i],
+ regame:['NHL · 加拿大人對土狼','https://www.nhl.com/news/montreal-canadiens-arizona-coyotes-game-recap-338964628','霍夫曼談到中區重新集結時，要帶著速度和球權一起推進。先看持球者能否把球送到移動中的隊友。',/中區集結/i],
+ boardRead:['NHL · 教練室 · 邊牆處理','https://www.nhl.com/news/coaches-room-wall-play-essential-in-todays-hockey','邊鋒靠牆接球前先看壓力。沿牆暢通可以向前，後衛封住板邊時，護住球再看中鋒的回接線，別往被封的中路硬傳。',/靠牆接|沿牆接|邊牆|post.?up/i],
+ boardCase:['NHL · 油人對鴨隊','https://www.nhl.com/oilers/news/game-recap-ducks-6-oilers-5-02-25-26','油人曾沿板牆穿過中區讓 Roslovic 單刀。本課只在沿牆通道可用時選這條線。',/沿牆推進/i],
+ low:['NHL · 國王對鴨隊','https://www.nhl.com/kings/news/12-27-25-final-kings-6-ducks-1','Kopitar 沿牆把球交給門後的 Kempe。先看下一個接球者在哪，再決定沿牆送球或保留球權。',/低位循環|沿牆循環/i],
+ finish:['NHL · 金騎士對狂野','https://www.nhl.com/wild/news/minnesota-wild-vegas-golden-knights-game-5-recap-april-29-x5379','Stone 在藍線內接傳直接射門，球穿過門前掩護。高位先準備桿面，來球偏了就先停穩。',/高位接射|直接接射|一拍射門/i],
+ rotate:['Hockey Canada 第 19 頁 · 進攻區輪轉與接射','https://cdn.hockeycanada.ca/hockey-canada/Hockey-Programs/Players/Downloads/2020/developing-defence-overview-e.pdf#page=19','後衛可練習往低位輪轉、和門後前鋒換位或從不同角度接射。練習時讓搭檔留在不同深度，別一起壓低。',/低位輪轉|門後反向|高位輪轉/i],
+ cover:['NHL · Byfield 談邊鋒防守','https://www.nhl.com/news/topic/catching-up-with/quinton-byfield-in-good-spot-with-playoffs-approaching-for-los-angeles-kings','邊鋒要兼顧中路與高位對手。本題隊友已跟到牆邊，先守可封回傳的位置。門前漏人時要重新判斷。',/邊鋒防守|高位回傳|邊鋒下沉/i],
+ exit:['Hockey Canada 第 12 頁 · 後衛回收球','https://cdn.hockeycanada.ca/hockey-canada/Hockey-Programs/Players/Downloads/2020/developing-defence-overview-e.pdf#page=12','撿球前回頭看追兵，拿球時找支援。若門後另一側已被封，先保球再換出口，別盲目繞到底。',/門後出球|繞網|繞門|後衛撿球/i],
+ wheel:['NHL · 油人對國王 · 第四戰','https://www.nhl.com/oilers/news/game-recap-oilers-5-kings-4-ot-game-4-343828188','Bouchard 在自家門後停下，選左側出球給 Hyman。門後可以先看清楚再傳，不必每次都繞完整圈。',/門後停|門後出球/i],
+ pkWall:['NHL · 教練分析 · 飛人對首都','https://www.nhl.com/news/flyers-face-capitals-in-game-5-280417468','飛人少防多時，高位前鋒從上方把持球者引向底線，讓回傳藍線更難。先守住內側，低位有人接手再交接。',/四防五|少防多|罰殺/i],
+ second:['Hockey Canada 第 15 頁 · 第二波跟進','https://cdn.hockeycanada.ca/hockey-canada/Hockey-Programs/Players/Downloads/2020/developing-defence-overview-e.pdf#page=15','先確認己方控穩。兩名後衛錯開，一人跟進、一人留後。若回追者已守住內側，別硬插到前鋒前面。',/後衛前插|後衛跟進|後衛加入|二打二|第二波/i],
+ rushCase:['NHL · 黑鷹對海怪','https://www.nhl.com/news/recap-blackhawks-take-fourth-straight-4-2-over-kraken-328055122','黑鷹從門後送到板邊，轉往另一側，再找到遠柱跟進的後衛 Jones。先看誰能接穩，跟進者再找不同通道。',/出區跟進|沿牆出區/i],
+ drive:['NHL · 海怪對星隊 · 第五戰','https://www.nhl.com/kraken/news/final-buzzer-seattle-kraken-at-dallas-stars-game-5-344331690','Kartye 從中路攻門吸引防守，替 Larsson 留出空間。中路接應者也能不碰球就幫助隊友，兩翼別一起擠進去。',/三線|分線|中路推進/i],
+ weave:['IIHF · 移動中傳接','https://www.iihf.com/en/coaching/18608/passing-and-stick-handling-while-moving','傳球後改變方向時抬頭看隊友。繞回中間前先亮桿，接不穩就慢下來。八字只是本課設定的滑行路徑。',/八字|交叉點/i],
+ combo:['NHL · 首都對紅翼','https://www.nhl.com/capitals/news/caps-tangle-over-wild-card-with-wings','首都曾由五人連續配合跨越全場得分。可觀察多人傳接節奏，不能用這一球證明固定八字路線最好。',/多人連傳/i],
+ pointDraw:['NHL · 軍刀對國王','https://www.nhl.com/kings/news/1-29-26-final-kings-1-sabres-4','軍刀贏得進攻區爭球，送到右側高位直接射門。本課先把球留在藍線內，再觀察上搶方向，傳線被封就保球。',/進攻區爭球|爭球回撥/i],
+ layers:['NHL · 海怪解析國王中區防線','https://www.nhl.com/kraken/news/3-game-essentials-seattle-kraken-at-los-angeles-kings-apr-3','中區 1-3-1 由一人先引導，中間三人橫向守通道，最後一人接應穿過防線的球。球確實到了邊牆才靠過去，別因假傳就全擠到同一側。',/中區陷阱|1-3-1|一三一|中區攔截/i],
  give:['Hockey Canada U9 · 第 17 課','https://cdn.hockeycanada.ca/hockey-canada/Hockey-Programs/Coaching/u9-program/downloads/2020/u9-practice-plan-17-e.pdf#page=1','傳切是傳球後再移動接應。練習時看回傳線，若被跟住，先移到隊友看得見的位置。',/傳切|給了就走/i],
  tri:['NHL · 金騎士 · 三角傳球','https://www.nhl.com/goldenknights/news/topic/game-recaps/golden-knights-suffer-shootout-defeat-to-sharks-on-saturday','鯊魚隊曾以三人三角傳球得分。練習時從球往兩位隊友各看一條線，別只看三人的外形。',/三角/i],
  read:['USA Hockey · 球場判讀','https://www.usahockey.com/news_article/show/1296361-hockey-sense-why-it-s-important-and-how-to-develop-young-players','用接近比賽的情境練觀察與選擇。換一名防守者的位置，再說一次為什麼要改變決定。一次答對不能證明上冰能力。',/走位測驗|球場判讀/i],
@@ -71,6 +90,13 @@ function stats(q){
  return {answer:'2024 NHL 史丹利盃決賽'+(match?'第 '+n+' 場':'七場合計（美洲豹以 4 勝 3 負奪冠）')+'，'+gameLine(row).replace('比分 ',match?'比分 ':'進球合計 ')+'不代表特定戰術的成功率。',sources:ids.map(i=>({label:'NHL · Game '+i,url:gameLink(i)}))};
 }
 const hints={
+ rebuild:'看球是否已經穩穩回到己方桿面，誰還在後面支援？',
+ boardRead:'接球前先找上搶者。沿牆和內側各有多少空間？',
+ pkWall:'注意第一位防守者的角度，還有誰能接手？',
+ layers:'看守方分幾層，對手已經傳出還是只做假動作？',
+ pointDraw:'看球、藍線與上搶者，哪條路還能傳？',
+ second:'兩名後衛誰在球後？持球者已經控制住球了嗎？',
+ weave:'接球時你還看得到下一位隊友嗎？',
  skate:'球在腳下哪一側？附近哪邊有空間讓桿面跟上？',
  sauce:'先看冰面傳線，再看桿後方有多少落冰空間。',
  drag:'球拉動前後，防守桿遮住的角度有變嗎？',
@@ -108,6 +134,9 @@ function retrieve(question,scene='',previous=''){
  if(/(?:強打|進攻).*(?:1-3-1|一三一)|(?:1-3-1|一三一).*(?:強打|進攻陣)|強打陣|特殊隊|挑傳.*(?:公分|角度|高度數值)|爭球技巧|守門員技術|蝴蝶式|撲救技巧/.test(q))return none('目前只有相關課內示範，沒有足以核對這項專門技術或陣型的官方細節。請勿把圖中路線當成固定規則。');
  const match=s=>Object.keys(facts).filter(k=>facts[k][3].test(s));
  const direct=match(q);
+ // Keep the focused lesson ahead of older general examples on the same subject.
+ for(const [focus,older] of Object.entries({layers:'trap',pointDraw:'draw',second:'join',cover:'wing',boardRead:'wall',exit:'escape',pkWall:'kill',rebuild:'regroup',low:'cycle'}))
+  if(direct.includes(focus)&&direct.includes(older))direct.splice(direct.indexOf(older),1);
  const contextual=/目前|這[個時裡一樣邊]|動畫|畫面|假設|模擬|我該|我現在|為什麼|怎麼走|誰|下一步|剛才|哪裡|往哪|現在|哪一|位置|這球|哪位|隊友|球員|怎麼辦|對手|這段|如果|重播|封住|沒看懂|再解釋|剛剛|能否/.test(q);
  const ids=(direct.length?direct:contextual?match(scene+' '+previous):[]).sort((a,b)=>Number(b==='two')-Number(a==='two')).slice(0,2);
  if(!ids.length&&(!contextual||!/動畫|畫面|場上|走位|原課程|本課|冰球|課中提問|預判|示範|球員|模擬/.test(scene)))return none();
@@ -122,18 +151,18 @@ export const checks=Object.fromEntries(`B1|D|give pass|核對傳後移動和再�
 B2|D|three tri lane|三角傳接有練習和實戰例。若兩條線都被封，換角度才有用。
 B3|D|net defend|優先辨認無球威脅與門前責任，交接前別放掉盯防對象。
 B4|D|turn|鬆球不等於取得控制，先辨認球權。
-B5|P|read lane turn|可核對觀察、封線和轉換。三題是本站自測，分數不能判定上冰能力。
-01|P|regroup turn|中區重整有實例。先確認爭球歸屬，再決定是否回繞。
-02|P|wall outlet|沿牆受壓要準備第二出口。停接的時間與位置屬本站示例。
+B5|P|read scanCase three give full|三題分別看三角接應、門前防守、傳切。這是本站測驗，尚無官方評級效度。
+01|D|rebuild regame turn|核對先控球、讀壓力再重整。爭球回撥後的弧線是本課選項。
+02|D|boardRead boardCase rebuild|核對沿牆推進和中鋒回接兩種選項。先讀上搶，停接時間不固定。
 03|D|outlet support|依壓力選擇可用出口，門後反向屬本課分支。
 04|D|pass lane|傳後再接應有教材支持；立即回傳仍取決於防守桿。
 05|D|rush two|讀後衛封線與自己出手條件。即使射線開放，也要看能否及時調整桿面。
 06|D|net defend|守住內側也要跟著持球壓力調整，不是站定不動。
 07|D|press defend|核對第一人引導、第二人支援和第三人保護。分工依到達順序和球權改變。
-08|P|cycle support|有快速循環實例。低位反向前先確認身後有人接，未核對整套輪轉。
-09|P|timer shot move|核對直接接射項目。三人輪換順序是練習設計，球偏時先接穩。
+08|D|rotate low cycle|核對低位循環與門後換位。出口被封時別照圖反傳。
+09|D|rotate timer finish|高位直接接射有教材與比賽例。轉向及輪流入場是本站練法。
 10|D|net defend|有隊友追門後球時要處理門前人，交接仍要溝通。
-11|P|wing lane outlet|邊鋒要參與防守。本題高位有人才先封回傳，門前失守時需重新評估。
+11|D|cover scanCase boardRead|邊鋒兼顧中路和高位。下沉分支示範重複追球時留下的傳線。
 12|D|width carry|可核對移動中寬窄交替。幅度依可控距離調整，動畫不評量手部技術。
 13|D|carry|先看防守者有沒有反應，再決定變向。
 14|D|gap|調整跟防距離有依據，圖面不能當作標準公尺數。
@@ -141,28 +170,28 @@ B5|P|read lane turn|可核對觀察、封線和轉換。三題是本站自測，
 16|D|drag quick|拉球能換出手角度。若仍被封就換選項，動畫無法測量壓桿力量。
 17|D|quick|障礙後接快射是練習，實戰先檢查球的射線。
 18|D|shot quick|快出手有價值，偏球先控穩，沒有固定秒數要求。
-19|P|escape outlet|門後轉向短傳有案例。另一側受壓就回轉找出口，繞網未必能甩開人。
-20|P|kill defend net|少防多施壓和清球有案例。防區側牆出壓的時點是本課假設。
-21|P|pair full offside|分開核對二打二進區與後衛跟進。出區沒接穩時留在球後，別急著加入。
+19|D|exit wheel escape|核對回頭觀察與門後選出口。停、繞或回傳看追兵方向。
+20|D|pkWall defend|核對從上往下引導、限制回傳。交接要等低位隊友就位。
+21|D|second rushCase pair offside|核對控穩後後衛錯位跟進。案例與本課二打二人數、路徑不同。
 22|D|target pass|桿面可見與傳後再移動有依據，非每次都要用桿跟。
 23|D|angle pass|小角度改傳後援有實例。高位被封時，不能硬套回傳路線。
 24|D|power support|核對中路和門前分工。動畫從已進區開始，兩人錯位的距離依防守調整。
 25|D|target lane|亮桿時同時看防守桿，不只看傳球人。
-26|P|full support offside|五人轉換有依據，三線只用來辨位。無球者看球進區再跨線。
+26|D|drive full rushCase offside|核對中路牽制與外側支援。三條通道用來辨位，球員可換線。
 27|D|offside carry|一般無球隊友不要先越線。依 IIHF 規則 83 看冰鞋和球，持球人有例外。
-28|P|move three|移動傳接與三人傳球可核對。八字路線是本站練習，傳球看接應者是否準備好。
+28|P|weave combo move|可核對移動傳接與改向。兩端定點、中鋒繞八字的完整路徑未找到直接教材。
 29|D|board|球要先碰板才折返，等角是近似，實際受板材和旋轉影響。
 30|D|drop move offside|可核對留給後手出手。後手未到先保球，原持球者讓路時也要看藍線。
 31|D|skate target|可核對偏球從冰鞋轉回桿面。圖中只表示導球方向，不判定腳踝角度或踢球入網。
 32|D|sauce lane offside|可核對移動反手挑傳。落點是情境判讀，俯視圖不顯示球的高度。
-33|P|full join outlet|後衛加入快攻有依據。三人深追時何時插中仍要看接應和後援。
-34|P|draw lane|有回撥高位再轉送的案例。第二點看壓迫方向，未核對固定分支。
+33|D|second rushCase full|核對第二波插上與搭檔留後。追兵有三人不代表中路一定開放。
+34|D|pointDraw draw rotate offside|核對爭球回撥後的高位接射。留在藍線內，先看封線者再決定第二傳。
 35|D|pinch press|核對沿牆壓上與第三人高位保護。即使有人補位也要判斷能否先碰到球。
 36|D|gap net|跟著對方變向守內側，急停技術本身未驗證。
 37|D|shot|射後看球再反應，低射不保證彈向遠柱，也可能被控制。
 38|D|move shot|橫傳接射要看通道與時機，不能保證門將失位。
 39|D|full track lane|核對回追時守內線、準備截傳。優先保護門前，不必追著球走相同路線。
-40|P|trap defend lane|可核對中區 1-3-1 限制進區速度。兩側何時夾擊仍屬示例。`.split('\n').map(row=>{
+40|D|layers trap lane|核對中區一、三、一的防守分層。沿牆夾擊時間屬課堂情境。`.split('\n').map(row=>{
  const [code,level,keys,note]=row.split('|');
  return [code,{level,ids:keys?keys.split(' '):[],note}];
 }));

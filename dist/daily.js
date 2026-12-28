@@ -1,3 +1,4 @@
+import {readPair} from './read-pair.js';
 import {lookup,cite,checks,scope,sources as officialSources} from './evidence.js';
 import {remember,restoreConcepts,situation,conceptName} from './recall.js';
 import {dueUnit,scheduleReview,recordDecision,variation,repair,reasons,prompts} from './decision-practice.js';
@@ -464,6 +465,10 @@ export function mountDaily(pause,request,offline){
   };
   if(mode==='demo'||mode==='feedback')trace(l.predictionTime,'#9ad9ca');
   trace(t,'#f6a24f');
+  if(mode==='demo'||mode==='feedback'){
+   const pair=readPair(l,t).map(k=>point(l,k,t));
+   if(pair.length)art+='<polyline points="'+pair.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#088375" stroke-width="7" stroke-dasharray="12 9"/>';
+  }
   for(const name of Object.keys(l.opponents))dot(point(l,name,t),name.replace(/^O/,''),'#70818c',26);
   for(const name of Object.keys(l.roles))if(name!==id)dot(point(l,name,t),name,'#006e70');
   dot(point(l,id,t),id,'#c84e11',39);dot(puck(l,t),'','#102330',15);

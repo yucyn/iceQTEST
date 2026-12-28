@@ -32,9 +32,21 @@ console.log('PASS source coverage, NHL totals, refusals and net clearance at 40 
 assert.equal(lookup('怎麼護球？','課中提問｜作答前').sources.length,1);
 assert.ok(lookup('二打一怎麼打？','預判未答').hint);
 
-for(const [q,key] of [['反手挑傳','sauce'],['冰鞋接偏球','skate'],['中區1-3-1','trap'],['後衛壓上','pinch']]){
+for(const [q,key] of [['反手挑傳','sauce'],['冰鞋接偏球','skate'],['中區1-3-1','layers'],['後衛壓上','pinch']]){
  assert.ok(lookup(q).sources.some(r=>r.url===facts[key][1]),q);
 }
 assert.equal(checks.B5.level,'P');
 assert.equal(checks['31'].level,'D');
 assert.equal(lookup('反手挑傳怎麼練？').sources.length,1);
+
+for(const b of bank.filter(b=>!b.focus)){
+ const l=b.l;
+ for(let i=0;i<=400;i++){
+  const t=i/40,x=puck(l,t).x;
+  if(l.number==='34')assert.ok(x>650,'faceoff stays onside');
+  if(l.number==='20')assert.ok(x<350,'established power play');
+  if(['21','26'].includes(l.number)&&x<650)for(const k of Object.keys(l.roles))assert.ok(point(l,k,t).x<=650);
+ }
+ if(l.caseId==='point-one-timer')assert.ok(puck(l,9).x>850);
+}
+for(const [q,k] of [['四防五','pkWall'],['中區重整','rebuild'],['八字傳球','weave'],['進攻區爭球','pointDraw']])assert.ok(lookup(q).sources.some(r=>r.url===facts[k][1]),q);
