@@ -1,3 +1,4 @@
+import {pair} from './save-sync.js';
 import {tracks} from './save-tracks.js';
 export const saves=[
  ['油人對紅翼','00:42','Bouchard','快速射門','Lyon','手套','Holloway','00:44','2 號準備射門，55 號從後方跟進。','一人干擾射門，另一人回看 55 號','兩人都追 2 號，先放掉跟進者','55 號從後方切進門前，若只盯著首射球員，就可能漏掉第二波。','手套有機會接穩球，但碰到手套不代表球已停住。','detroit-red-wings-edmonton-oilers-game-recap-february-13'],
@@ -29,10 +30,10 @@ export function runDrill(el,i,{request,offline,data,save}){
  const e=tracks[i],{id,event}=e,actual=gear.replace('右',''),video=videos[i],tip=use;
  const title=team+' · 第三節 '+time+'–'+goalTime;
  const fact='NHL 賽報確認球從'+keeper+'的'+gear+'彈出，'+scorer+' 補射得分。';
- let frame;
+ let frame,dispose;
  const root=el.querySelector('.drill');
  let prediction,def,ac;
- const draw=html=>{cancelAnimationFrame(frame);root.innerHTML=html;el.scrollTop=0};
+ const draw=html=>{dispose?.();dispose=null;cancelAnimationFrame(frame);root.innerHTML=html;el.scrollTop=0};
  const start='<small>門將挑戰 '+(i+1)+' / 3 · '+title+'</small>';
  const button=(s,k)=>'<button class="light" data-pick="'+k+'">'+s+'</button>';
  const choices=(arr,fn)=>{
@@ -62,10 +63,7 @@ export function runDrill(el,i,{request,offline,data,save}){
    }
    step(start);
   }
-  if(slider){
-   slider.oninput=()=>{cancelAnimationFrame(frame);show(Number(slider.value))};
-   root.querySelector('.slow').onclick=replay;
-  }
+  if(slider){dispose=pair(root,i,e,video,show,()=>cancelAnimationFrame(frame));return}
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)show(end);else replay();
  }
  function first(){
@@ -95,7 +93,7 @@ export function runDrill(el,i,{request,offline,data,save}){
   const rec={event,id,prediction,def,matched:prediction===actual,cover:def===best,date:Date.now()};
   data.saveDrills=[...(data.saveDrills||[]),rec].slice(-100);save();
   if(offline())return;
-  const scene='走位理由｜門將挑戰。'+title+'。'+cue+' 實際結果：'+result+fact+' 教學建議：'+use+best+'。'+why+' 學員預判：'+prediction+'，補位：'+def+'。'+limits+'請對照兩項選擇，解釋原因。防守建議屬推演，別把猜錯護具當觀念錯誤。';
+  const scene='走位理由｜門將挑戰。'+title+'。'+cue+' 實際結果：'+result+fact+' 教學建議：'+use+best+'。'+why+' 學員預判：'+prediction+'，補位：'+def+'。'+limits+'請對照兩項選擇，說明撲救後反彈球與補位的關係，提醒學員重看一個關鍵動作。防守建議屬推演，別把猜錯護具當觀念錯誤。';
   const current=ac=new AbortController(),timer=setTimeout(()=>current.abort(),14500);
   try{
    const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:prediction+'，'+def+'。'+reason})});
@@ -104,5 +102,5 @@ export function runDrill(el,i,{request,offline,data,save}){
   }catch{advice.textContent=fallback}finally{clearTimeout(timer)}
  }
  first();
- return ()=>{cancelAnimationFrame(frame);ac?.abort()};
+ return ()=>{dispose?.();cancelAnimationFrame(frame);ac?.abort()};
 }
