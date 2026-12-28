@@ -61,7 +61,8 @@ export function weeklyTask(session,bank,week,day,data){
  let at=session.tasks.findIndex(t=>matches(bank[t.idx]));
  if(at<0){
   const past=data.history.slice(-30);
-  const pool=bank.map((b,idx)=>({b,idx,prior:past.filter(t=>t.idx===idx)})).filter(x=>matches(x.b)&&x.b.rank<=session.rank);
+  const frontier=Math.max(4,...session.tasks.map(t=>bank[t.idx].order));
+  const pool=bank.map((b,idx)=>({b,idx,prior:past.filter(t=>t.idx===idx)})).filter(x=>matches(x.b)&&x.b.rank<=session.rank&&(x.prior.length||x.b.order<=frontier));
   const weight=x=>(x.prior.at(-1)?.ok===false?-40:0)+x.prior.length*4+(session.rank-x.b.rank)*2;
   const choice=pool.sort((a,b)=>weight(a)-weight(b))[0];
   if(choice){

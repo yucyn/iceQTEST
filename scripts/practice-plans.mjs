@@ -41,9 +41,42 @@ function path(s){
  if(pts.length===1)pts.push(pts[0]);
  return pts.map(([x,y],i)=>[10*i/(pts.length-1),x,y]);
 }
+// Tasks follow the scenario's puck movement. Keys are practice IDs, not display numbers.
+const assignments={
+1:'看收球後中路|留出上側控球空間|比較下側拉球幅度|觀察前方空間|觀察收球後能否轉向',
+2:'看假動作時機|保留正手側出口|保留反手側出口|觀察肩膀假動作|檢查收回球的距離',
+3:'留在中路補位|封近側回傳|顧另一邊傳線|倒滑守內側|退守中間防止橫傳',
+4:'隔開追兵|上側迎接出球|遠側提供第二傳|留在停球點後方|保護掉球後的內側',
+5:'斜拉出手|觀察球移出封線|留出出手通道|比較斜拉前後角度|觀察出手前是否抬頭',
+6:'繞障礙|看繞出時機|保持射門線淨空|觀察球是否仍被遮住|觀察桿面朝向',
+7:'接射|從側邊傳入|避開接射線|比較接球前準備|觀察接球和釋放間隔',
+8:'低位提供短傳|拉開接第一傳|留在遠側等換邊|繞網|守住另一個繞網出口',
+9:'保護門前中路|沿牆回追|留在遠側顧傳線|守內線|顧遠柱和橫傳',
+11:'守方陣另一角|看側牆壓力|場外觀察方陣|顧近柱與低位|顧遠柱和背後接應',
+12:'提供下一傳|維持遠側寬度|接板牆球進區|傳後跟進|留住最後回防線',
+13:'傳後接應|接球後回傳|送出第一傳|留在掩護後方接應|保護遠側轉換',
+14:'拉開門前接應角|低傳高|外側準備接球|接應低傳高|轉送到弱側',
+15:'中路下壓|側翼尋找中路|門前拉開深度|保留高位回傳點|換邊時拉開角度',
+16:'換側亮桿|拉走另一側注意力|等桿面亮出再傳|提供重新組織點|留在傳球線後方',
+17:'分開三線|沿左線接球|拉開右側通道|送出第一傳|拖後接應失球',
+18:'中間跟進|拉開另一邊防守|外線進區|保留回做出口|在外線後方接應',
+19:'回中轉送|左端定點回傳|右端定點回傳|觀察左圈|觀察右圈',
+20:'在門前外側支援出區|保持遠側傳線|迎向沿牆出球|瞄準底板送球|迎接反彈',
+21:'交球後往另一側讓路|接管後拉開|留在下側避開交叉點|保留上側後援|守住交叉失誤的退路',
+22:'往中間接下一傳|拉開遠側通道|冰鞋導球|留在球後支援|提供靠牆回做點',
+23:'迎向落點接穩球|挑傳|保持下側寬度|留在挑傳者後方|保護落點後方空間',
+24:'拉出中路插入通道|保持遠側出口|沿板接穩再回中|留守低位保護球門|前插中路',
+25:'爭球後往內接應|回撥後尋找高位|遠側門前接應|橫移亮桿|保護藍線另一端',
+26:'補到壓上後衛身後|在牆邊限制出球|收向中間看換邊|沿牆壓上|留在後方防止反攻',
+27:'急停回切|管高位回傳|守遠側高位|移向近柱協防|看遠柱無球人',
+28:'留在第二波接應區|瞄準遠側低射|預備補射|留在射門者後方|守住遠側解圍線',
+29:'保留中路回傳點|讀桿後送橫傳|接球快射|保護發動橫傳的一側|留在接射者後方',
+30:'回撤支援被過的隊友|斜切回中|從遠側收回|退守近側縱深|回撤縮小中間通道',
+31:'封住沿牆回傳|迎上封牆|由遠側收回中央|橫移支援夾擊|留在最後一層守中'
+};
 function scenario(p,plan){
  const n=+p.id,[lead,route,ball,labels,question,why,custom={}]=plan;
- const ticks=labels.split(' '),def=[3,9,11].includes(n),roles={},opponents={};
+ const ticks=labels.split(' '),def=[3,9,11,27,30,31].includes(n),roles={},opponents={};
  const main=path(route),bp=path(ball);
  if(n===19)bp.splice(0,bp.length,[0,500,300],[1,438,255],[3,438,255],[4,493,292],[5,560,344],[7,560,344],[8,500,300],[9,438,255],[10,438,255]);
  if([5,6,15,16].includes(n))bp[4][0]=9.3;
@@ -61,7 +94,7 @@ function scenario(p,plan){
  for(const [id,[dx,y]] of Object.entries(lanes)){
   const isLead=id===lead;
   let points=main.map(([t,x,v])=>[t,Math.max(100,Math.min(905,x+dx)),Math.round(y+(v-300)*.14)]);
-  if(def&&!id.startsWith('O'))points=main.map(([t,x])=>[t,Math.round(x*.48+({C:121,LW:229,RW:239,LD:54,RD:61}[id])),({C:304,LW:181,RW:428,LD:237,RD:364})[id]]);
+  if([3,9,11].includes(n)&&!id.startsWith('O'))points=main.map(([t,x])=>[t,Math.round(x*.48+({C:121,LW:229,RW:239,LD:54,RD:61}[id])),({C:304,LW:181,RW:428,LD:237,RD:364})[id]]);
   if(observers && !custom[id] && id.startsWith('O'))points=path(({OC:'306,506',OL:'225,506',OR:'386,506',ODL:'150,506',ODR:'465,506'})[id]);
   if(n===19 && ['LD','RD'].includes(id))points=path(id==='LD'?'345,145':'689,443');
   if(isLead)points=main;
@@ -69,11 +102,12 @@ function scenario(p,plan){
   if(n===19&&id==='C')points=[[0,500,300],[1,458,206],[2,407,208],[3,391,275],[4,493,292],[5,542,385],[6,593,395],[7,608,318],[8,500,300],[9,459,210],[10,425,212]];
   if(id.startsWith('O')){opponents[id]=points;continue}
   const [task,observe,reason]=(def?defend:support)[id];
-  const job=isLead?ticks[2]+'、'+ticks[3]:special[id]||task;
-  const watch=isLead?question:special[id]?'看'+names[lead]+'何時開始「'+ticks[1]+'」。':observe;
-  const purpose=isLead?why:special[id]?'配合「'+ticks[2]+'」的時機，完成「'+job+'」，不搶主角的路線。':reason;
+  const assignment=assignments[n]?.split('|')[['C','LW','RW','LD','RD'].indexOf(id)];
+  const job=isLead?ticks[2]+'、'+ticks[3]:assignment||special[id]||task;
+  const watch=isLead?question:assignment?'看'+names[lead]+'何時「'+ticks[1]+'」，再看你能否'+job+'。':special[id]?'看'+names[lead]+'何時開始「'+ticks[1]+'」。':observe;
+  const purpose=isLead?why:assignment?'你負責'+job+'。看主角的決定：'+why:special[id]?'配合「'+ticks[2]+'」的時機，完成「'+job+'」，不搶主角的路線。':reason;
   const prediction=isLead?question:'你是'+names[id]+'，在「'+ticks[2]+'」階段，哪裡能完成「'+job+'」？';
-  roles[id]={name:names[id],job,watch,why:purpose,risk:isLead?'若略過「'+ticks[1]+'」，就容易在還沒看清空間時提早做決定。':cuesByRole[id]+' 只盯球會錯過「'+job+'」的時機。',prediction,points,
+  roles[id]={name:names[id],job,watch,why:purpose,risk:isLead?'若略過「'+ticks[1]+'」，就容易在還沒看清空間時提早做決定。':assignment?'若只盯著球，就不容易在「'+ticks[1]+'」時判斷何時該'+job+'。':cuesByRole[id]+' 只盯球會錯過「'+job+'」的時機。',prediction,points,
    tasks:isLead?cues:[watch,'在「'+ticks[1]+'」時確認自己和'+names[lead]+'的距離。',job,purpose]};
  }
  const setting=(def?'左側為己方球門。':'向右側球門推進。')+(n===11?'RW 是場外觀察員，不參與四人方陣。':n===19?'只有中鋒與兩翼參與傳球，其他位置為觀察點。':'')+(observers?'底線等候的灰色標記不參與本輪。':'')+'路線為教學示意，時間與距離經過調整。';

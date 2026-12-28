@@ -1,7 +1,7 @@
 // Each scenario contributes to one primary and, where relevant, one supporting skill.
 export const names=['進攻','防守','傳球接應','無球走位','攻守轉換'];
-const tags=['24','24','42','23','03','13','14','02','03','13','13','0','0','1','0','0','0','0','42','13','41','23','02','03','03','34','04','23','24','23','2','2','42','02','13','14','03','02','41'];
-const intro=['23','23','13','41','23','13','23'];
+const tags=['24','24','42','23','03','13','14','02','03','13','13','0','0','1','0','0','0','0','42','13','41','23','02','03','03','34','04','23','24','23','2','2','42','02','13','14','03','02','41','14'];
+const intro=['23','03','13','41','03','13','23'];
 export function skillsFor(b){
  const code=b.focus?intro[Number(b.uid.split('/')[1])]:b.l.caseId==='point-and-outlet'?'42':tags[Number(b.l.number)-1];
  return Array.from(code||(/防守/.test(b.label)?'1':/傳|接/.test(b.label)?'2':'0'),Number);

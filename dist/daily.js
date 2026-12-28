@@ -1,3 +1,4 @@
+import {byCode,lessonCard} from './curriculum.js';
 import {weeklyUI,completeWeek} from './weekly.js';
 import {skillsFor,profile,mountAbility} from './ability.js';
 import {COURSES,storageKey} from './lesson.js';
@@ -9,6 +10,7 @@ const levels=['入門','基礎','進階'];
 const basics=['籃球與冰球','三角形進攻','防守補位','攻守轉換','走位測驗'];
 const topics=[...COURSES.map(c=>c.title),...basics];
 function stage(l,n){
+ const item=byCode.get(l.number);if(item)return item.level;
  const tag=l.eyebrow||'';
  if(/^初階/.test(tag))return 0;
  if(/^中階/.test(tag))return 1;
@@ -34,6 +36,10 @@ for(const [i,k] of [0,1,2,3,1,2,0].entries()){
  const l={roles,opponents,checkpoint:2,predictionTime:6,duration:6,
   phases:play.tips.map((body,j)=>({body,start:j*2,end:j*2+2})),puckSegments:[{kind:'path',points:paths.at(-1)}]};
  bank.push({l,n:COURSES.length+Math.min(i,4),uid:'intro/'+i,label:play.title,rank:0,focus,quiz:i>=4?play.quiz:null});
+}
+for(const b of bank){
+ b.guide=byCode.get(b.focus?'B'+(b.n-COURSES.length+1):b.l.number);
+ b.order=b.guide?.order??100+b.n;
 }
 const byUID=new Map(bank.map((b,i)=>[b.uid,i]));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -67,7 +73,7 @@ function assess(history){
   });
   const weak=candidates.some(c=>c.weak),passed=!weak&&candidates.some(c=>c.done);
   const s=stages[rank];s.total++;if(weak)s.weak++;if(passed)s.passed++;
-  return {idx,n,rank,candidates,weak,passed,visits:past.length,order:focus?idx-bank.length:n};
+  return {idx,n,rank,candidates,weak,passed,visits:past.length,order:bank[idx].order};
  });
  for(const [rank,s] of stages.entries()){
   s.recent=history.filter(r=>bank[r.idx].rank===rank).slice(-6);
@@ -128,7 +134,7 @@ export function nextSession(data,level='自動',selected=''){
  }
  if(stage.ready&&!stage.complete&&rank===a.rank){
   round.type=last?'階段重測':'階段測驗';
-  const pool=a.choices.filter(c=>c.rank===rank);
+  const pool=a.choices.filter(c=>c.rank===rank).sort((a,b)=>a.order-b.order);
   const add=c=>{
    if(round.tasks.length===5||round.tasks.some(t=>t.idx===c.idx))return;
    const {idx,uid,n,id}=c;
@@ -148,7 +154,7 @@ export function nextSession(data,level='自動',selected=''){
  const weak=profile(data,bank).weak;
  if(weak&&manual<0){
   const matches=t=>skillsFor(bank[t.idx]).includes(weak.i);
-  const eligible=a.choices.filter(t=>t.rank<=rank&&matches(t));
+  const eligible=a.choices.filter(t=>t.rank<=rank&&matches(t)&&(t.visits||t.order<=Math.max(...scheduled.tasks.map(x=>bank[x.idx].order))));
   const need=eligible.sort((x,y)=>Number(y.weak)-Number(x.weak)||Number(x.passed)-Number(y.passed)||x.visits-y.visits)[0];
   const slot=scheduled.tasks.findIndex(matches);
   if(slot>=0)scheduled.tasks[slot].focusSkill=weak.name;
@@ -181,7 +187,7 @@ export function mountDaily(pause,request,offline){
  <div class="dgField"><input class="dgInput" required maxlength="300" aria-label="課中提問" placeholder="問問這一刻的走位…"><button class="dgSend">送出</button></div>
  <small>線上問答會將問題、上一輪對話和走位摘要傳給 Cloudflare，請勿填寫個資。</small></form>
  <div class="dgSpeak"><button type="button" class="dgMic" style="width:100%;background:#11675e;color:white">🎙 語音提問</button><small class="dgHeard" style="display:block;margin-top:4px" role="status"></small><small>語音可能由瀏覽器連網辨識，問題會送給教練。請勿說出個資。</small></div><details class="dgExtra"><summary>教練提示</summary><div class="dgHint" aria-live="polite"></div></details>
- <small class="dgSave"></small></div>`;
+ <div class="dgTransfer" hidden></div><small class="dgSave"></small></div>`;
  const $=s=>dialog.querySelector(s),board=$('svg'),text=$('.dgText'),choices=$('.dgChoices'),next=$('.dgNext'),hint=$('.dgHint');
  let data={history:[]},run,task,l,role,id,t,frame,mode,rate,prev,playing,answers,wrong,retry,seq=0;
  try{
@@ -258,7 +264,7 @@ export function mountDaily(pause,request,offline){
   $('.dgTop b').textContent=label;
   $('.dgExtra').open=false;
   $('.dgAsk').hidden=mode==='summary';
-  dialog.dataset.step=mode;
+  dialog.dataset.step=mode;$('.dgTransfer').hidden=true;$('.dgTransfer').style.display='none';
  }
  function closeChat(continuePlay){
   cancelMic();
@@ -498,7 +504,7 @@ export function mountDaily(pause,request,offline){
   $('.dgMeter').style.setProperty('--done',run.i*100/run.tasks.length+'%');
   $('h2').textContent=describe(bank[task.idx])+' · '+role.name;
   if(testing(run)){seq++;hint.textContent='5 題答對 4 題通過。每題只計第一次作答，交卷後查看分析。'}
-  else coach('觀察提示，不能說出下一步或答案。程度'+run.level+'，主題'+topics[task.n]+'，角色'+role.name+'，觀察重點'+role.watch+'，第一階段'+l.phases[0].body);
+  else coach('觀察提示，不能說出下一步或答案。程度'+run.level+'，主題'+topics[task.n]+'，角色'+role.name+'，本課判斷線索'+(bank[task.idx].guide?.cue||'')+'，觀察重點'+role.watch+'，第一階段'+l.phases[0].body);
   intro();
  }
  function intro(){
@@ -546,6 +552,7 @@ export function mountDaily(pause,request,offline){
  function feedback(){
   mode='feedback';stage(wrong?'③ 訂正後再試一次':'③ 完成這一題');$('.dgPlay').disabled=true;
   text.textContent=(wrong?'你的選點與示範不同。':'完成！')+role.why+(wrong?' '+role.risk:'');
+  if(!wrong&&bank[task.idx].guide){const el=$('.dgTransfer');el.hidden=false;lessonCard(el,bank[task.idx].guide);}
   narrate(text.textContent+(wrong?' 請按重練這一題。':''),true);
   next.hidden=false;next.textContent=wrong?'重練這一題':run.i===run.tasks.length-1?'看今日分析':'下一段';
   next.onclick=()=>{

@@ -1,0 +1,130 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冰球自學練習室</title>
+<style>*{box-sizing:border-box}body{margin:auto;max-width:740px;background:#f9f9f3;color:#144343;font:16px/1.7 system-ui;padding:18px}header{background:#103d43;color:white;border-radius:20px;padding:24px}h1{font-size:26px;margin:6px 0}small{letter-spacing:.12em;color:#b4edcd}button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #abcac5;border-radius:12px;padding:10px}select{width:100%;margin:16px 0}h2{font-size:21px}nav{display:flex;justify-content:space-between}progress{width:100%;accent-color:#0b8573}summary{cursor:pointer}footer{font-size:14px;color:#536669;margin-top:22px}</style>
+<header><small>COURTIQ ICE　 /　自學手冊</small><h1>看懂走位，換邊再試</h1>先說出防守者封住哪裡，再選下一步。答完拿紙筆或棋子重做，換一邊還能說出原因才算掌握。</header>
+<select aria-label="學習順序"></select><div id="count"></div><progress max="45"></progress><h2></h2><main></main><details><summary>這一課容易忽略什麼？</summary><p></p></details><nav><button>← 上一步</button><button>下個待複習</button><button>下一步 →</button></nav><footer><a href="./#courses">回到練習版看動畫</a>。自學題與同一瀏覽器的課內變化題共用紀錄，與階段測驗分開計算。<p>高位靠藍線，低位靠球門與底線。內線是對手通往己方球門的直接路線。弱側是離球較遠的一側。亮桿是把桿面放在隊友能看見、能傳到的位置。</p></footer>
+<script>
+// Stable lesson numbers are independent of learning order and saved scenario IDs.
+const route=`0|B1|籃球類比容易忽略冰球需要接球角度|傳完先看隊友的桿面與防守者之間有沒有空隙|防守者跟著你切入，還要照原路跑嗎|拉開到能看見球的位置|沿原線擠到隊友旁|用三枚硬幣排出兩人一守，移動守方兩次，每次都指出一條不穿過他的回傳線
+0|B2|只看三角形外觀，沒檢查傳球線|從持球者往兩名隊友各畫一條線|一名防守者能同時擋住兩條線，誰先調整|遠端隊友橫移拉開角度|兩個接應者一起往球靠|紙上畫三角形，用筆當防守桿，改三種位置，每次都讓持球者至少有一條直傳線
+0|B3|容易把補位當成兩人一起搶球|先指出球門，再找最靠門的無球對手|隊友已跟到牆邊，門前還有人怎麼辦|留在對手與球門之間|到牆邊和隊友一起夾球|用杯子當球門，左右交換持球邊各兩次，每次都指出誰管門前
+0|B4|轉換時只看掉球者，忽略後方隊友|球權一變，先找回自己球門的最短通道|你是離球最遠的人，對手已經向前帶|先退回中路阻止直攻|跟最近隊友追同一人|在換手前後各停一次，說出誰能干擾、誰要回防，左右翻轉後再說一次
+0|B5|三題沿用示範場景，可能只背位置|先說出對手封住哪條線，再做選擇|換到另一側進攻時，怎麼驗證原答案|重新看球門、對手與空檔|照記憶選原來的左右方向|遮住選項重做三題，每題說一個若對手換位就要改選的理由
+0|26|五人名詞太多，缺少方向基準|先定攻擊方向，再分左、中、右三條路|兩翼都靠向中路時，持球者少了什麼|向外轉移的出口|門前的人數|紙上排五個棋子，換兩次進攻方向，每次分出三條前進線和兩個後援點
+0|12|控球幅度沒有連到壓力距離|對手的桿靠近時，把球收回可控範圍|外側通道打開，何時可以把球推遠一點|抬頭確認能先碰到下一拍時|還沒看對手就加大幅度|在空地用軟球做窄、寬、窄三拍，做五輪，至少四輪收回後能立刻停球
+0|15|容易把急停當終點，忽略護球後的出口|停下時身體隔在追兵和球之間，轉頭找接應|追兵從另一側追來，球還要留原側嗎|改放到遠離追兵的一側|只要停住就留在原側|徒手慢走到標記點停下，想像追兵左右各兩次，每次指出護球側和下一傳
+0|31|把卸球和用腳送球混為一談|先讓偏球慢下來，再交回球桿|靠牆側有壓力，第一下要把球留在哪|身前球桿能接管的空側|直接踢向有人逼近的牆|穿運動鞋原地用軟球練腳內側緩衝，左右各三次，至少四次能一桿接回
+0|04|兩個回傳分支容易被記成固定路線|球離桿後看防守者轉頭看球還是跟人|對手仍貼著切入者，持球人應怎麼選|先護球等第二條線出現|立刻回傳到被跟住的人|輪流播放兩個分支各兩次，傳出瞬間喊出跟人或看球，至少三次說對回傳條件
+0|22|和04都練傳後跑，接球前準備容易遺漏|先亮出桿面，接穩再從掩護後移到可見處|接應者的桿被隊友身體遮住，怎麼幫持球者|橫移半個身位重新亮桿|站在遮擋後面等傳球|用紙片遮住接球線，從兩側各移出兩次，四次都要讓傳球者看見桿面
+0|17|只看射正，忽略障礙物遮住的射門線|繞出後先確認球到門之間沒有阻擋|人已繞過障礙，球還在障礙後方怎麼辦|等球也移出遮擋再出手|看到球門就立刻射|俯視畫兩個出手點，用尺從球連到門，左右各兩次都能判斷有沒有被擋
+0|23|和16同講角度，沒分清何時放棄射門|角度太窄又有後援時，回傳後再換接球點|守方封死近柱，後方隊友無人盯防|回傳再滑去新的接應線|從原角度連續硬射|畫三個窄角場景，每張標出一傳和一條移動線，線尾不可回到原點
+0|06|三種守法容易只記成追球|先守對手通往球門的內線，再按球速調整距離|對手把球傳到外側後往門前切，誰仍是威脅|切向門前的原持球人|只有外側的新持球人|逐一暫停三個分支，畫對手到己方球門的線，三次都指出誰負責守線
+0|05|二打一常被背成一定要傳|先看唯一後衛的桿有沒有封住橫傳|後衛留在中間封傳，持球者有正面射門線|保留自己射門的選擇|直接橫傳穿過防守桿|兩個分支輪流停格四次，每次先喊傳或射，再指出後衛讓出的空間，至少三次理由吻合
+1|13|假動作只看手部，缺少讀取反應|肩膀先示意一側，等防守桿移動再換邊|對方桿沒有跟著假動作移動|先護球再找空側|照預定方向拉過桿尖|紙上讓筆尖扮演防守桿，交替移動與不動各兩次，每次說出換邊或保留的理由
+1|14|倒滑速度和封線目的未分開|看進攻者髖部和球門，移動時保持內側|攻方突然減速，你仍快速後退會怎樣|讓出更多正面出手空間|更容易貼住他的球桿|分三次停格，在紙上標出攻守距離，指出哪一次該減速和哪一次該橫移
+1|36|與14同練跟防，容易忽略折返時機|對手轉髖往內切時，先截向球門的路|對方已折返，繼續沿舊方向滑會漏哪裡|回到門前的內側通道|原本的外側板牆|播放到折返前後各停一次，在紙上畫最短回防線，再鏡像重畫一次，兩條線都要經過內側
+1|10|跟06相近，但涉及門後責任交接|門後有人跟時，先數門前無球對手|持球者繞到遠柱，近側後衛仍在跟，另一人要看哪裡|遠柱和可能接傳的對手|同一名門後持球者|三個分支各停一次，說出跟球、守門前、顧遠柱三個角色，漏人就倒回交接前再看
+1|11|錯誤示範若只猜終點，可能強化錯走法|邊鋒先封高位回傳，得球後才變成出口|角落已有兩名隊友，對手後衛在高位等球|留在能封高位的角度|直接沉到門前跟球|對照正誤動畫各一次，指出空出的高位，再看第三段說出何時可以轉為接應
+1|03|出區兩支線缺少第一傳前的掃視順序|後衛拿球先看同側壓力，再確認門後出口|同側被貼、另一名後衛在門後空著|利用門後換邊|硬塞給靠牆隊友|停在第一傳之前，左右各畫一次同側與反向出口，每次都補上中鋒下一個接球點
+1|01|原本第一課同時要求理解爭球和五人輪轉|先確認誰拿到球，再看中鋒回繞和兩翼分線|球沒有乾淨回到後衛手上，能立刻全員前插嗎|先支援鬆球並保留後援|照原劇本全速離開|用硬幣排出爭球贏球與卡球兩版，每版都留一名能回防的人並指出第一接應點
+1|02|英文術語容易被誤認為固定站點|把 Post-Up 想成邊鋒先提供穩定接球點，再讀上搶者|邊鋒接球被逼到牆，後方有隊友|回做給後援重新找線|沿封死的牆硬帶|遮住後半段輪看兩個分支，每次指出邊鋒能前進或要回做的防守線索
+1|28|八字滑行路線容易蓋過傳球節奏|傳後繞到下一位能看到你的位置|下一名隊友還沒轉身亮桿|先調整速度等傳球窗|依固定拍子盲傳|用三枚棋子走兩輪八字，每次傳前指出接球桿面，連續六傳不把球送到隊友身後
+1|30|交叉容易和28的連續回傳混用|留球者先讓出路線，接管者確認球的位置|接管者落後且對手靠近交叉點|原持球者先保留球權|照計畫把球留在原地|紙上標交叉點，模擬準時和慢一拍兩版，都要明確說出此刻誰負責球
+1|27|假切和13相似，但進區還要看隊友時機|過藍線前先看外側空間和隊友所在位置|隊友已先越過進攻藍線且尚未退出|先延緩進區等隊友回線|立即把球帶進攻區|用一條紙帶當藍線，排三種球與隊友先後順序，每次指出是否要等隊友
+1|19|只談繞網路徑，少了出口判斷|門後轉彎前先看另一側是否有人封住|遠側已經有第二名追兵|保護球並找回傳出口|加速直奔被封的出口|用杯子當球網，標兩個出口，輪流封一側各兩次，指出三次以上可用的脫身線
+1|29|打板反彈容易被誤認為空中折返|先找到球碰底板的點，再預判遠側接應區|底板反彈比預期慢，接應者怎麼改|往來球移動縮短距離|留在原地等球一定彈到|從俯視圖畫出接觸板牆前後兩段線，換兩個入射點，轉折都要落在板牆上
+1|16|把壓桿動作和射門選擇綁在一起|斜拉是為了讓球離開防守桿遮住的線|拉動後防守桿仍擋在球和門之間|再換線或傳給空檔隊友|按原本節奏立刻射|用兩支筆代表球桿和封線，做三次斜移，每次都從球而非身體檢查射門線
+1|18|快射容易變成越快越好|球到之前先定位桿面和目標|傳球偏到腳後，還適合直接出手嗎|先收穩再決定|勉強照原節奏揮桿|在紙上圈出接射區，標五個來球點，逐一判斷能直接出手或需要先收球
+1|09|暖身課實際混合轉向、輪轉和直接接射|先分清這輪誰靠門、誰拉開、誰留高位|前一個人還在門前，下一個人該去哪裡|拉開接應留出射門線|跟進同一條門前路線|三段各暫停一次，依序指出轉向後視線、第二接應點和高位出手線，三項缺一就重看該段
+1|25|門前接球只猜位置，沒有觀察桿尖|球到前先找防守桿，再把桿面移到空側|防守桿橫移封住原本接球點|換到桿尖外側讓傳球者看見|停在桿後等球穿過|在圖上移動防守桿三次，每次標出能接球且不穿桿的落點
+1|37|補射容易被教成預設一定有反彈|先看守門員是否控制球，再讀球彈向哪邊|守門員已壓住球，還要繼續補射嗎|停止補射並準備下一次爭球|繼續往護腿下找球|用棋子模擬向左彈、向右彈、壓住三種結果，正確指出兩個接應區和一次停止時機
+1|38|和18都講接射，但重點在橫傳時機|讓接球點和持球人形成橫向角度|防守者伸桿堵住橫傳，遠側隊友怎麼調整|換深度重新亮桿|保持同一條封死的線|圖上放兩名進攻者，讓防守桿前後移動三次，每次指出可接射點或應延後的原因
+2|32|挑傳容易變成有桿就挑，忽略落點和接應|先確認平傳是否被封，再看桿後的落點|對手桿後沒有足夠空間讓球落下|改找平傳或後方支援|仍把球挑過第一支桿|紙上圈出落點和接球區，縮短空間三次，每次辨認球能否在隊友前落下
+2|21|同堂跨越兩個區域，容易漏看出區後的保護|拆成牆邊出球、後衛加入、進區三個決定|後衛要前插，但第一傳還在爭搶|先守住球後方|搶先滑到最前面|把動畫分三段，每段指出持球人和失球時第一個回防者，三段都要留有人接應
+2|33|和21都是後衛前插，三人深追時出口不同|三名追兵在低位時，先借板邊隊友把球送出去|邊鋒接球不穩，後衛能直接穿中嗎|先留在球後方支援|直接越過邊鋒衝中路|畫三名追兵與兩個出口，模擬接穩和掉球各一次，兩次都標出後衛的下一站
+2|08|三段循環若連著背，容易忽略反向前提|先找低位持球、內側接應、高位保護三個人|門後反向的路已被堵住|保球找高位或同側短傳|照樣把球送到門後|看三段時輪流追一名不同球員，暫停說出哪位保護高位，三段都能指出留在高位的後援
+2|34|與01同是回撥，攻區高位轉移另有失球風險|回撥成功後，看沿牆上搶者身後的第二點|對手已封住沿藍線橫傳|先保球改用同側出口|強行橫傳給遠側後衛|排出沿牆上搶和封藍線兩種守法，每次指出一條安全傳線及失球後的回防者
+2|07|第一、二、三人容易被當成固定位置名稱|依誰先到球旁決定施壓、封出口、守中路|第一人被過，第三人還能一起沉底嗎|先保護中間撤退路線|三個人一起追到門後|把三名前鋒起點互換三次，每次依到球距離重新分工，三次都留人守中
+2|35|後衛壓上只看球，沒連結07的第三人|先看第三前鋒是否已經補到高位|第三前鋒還在底線，對方已接穩|後衛先回撤保護中路|沿牆壓上賭一次斷球|在相同球位移動第三前鋒兩次，一高一低，說出壓上條件如何改變
+2|39|前壓失敗後容易繼續追球，和36個人折返不同|被過後從內側追回，先看中路是否有人接應|對方沿牆加速，你已無法從後面追上|切回中路封下一傳|沿原線追著球尾跑|畫兩條回追線，比較哪條先穿過對方接應線，換邊再做一次
+2|40|數字陣型掩蓋了夾擊啟動條件|先找最前一人、中間三人和最後保護者|球尚未傳到板邊，中路還有出口|維持中間層次等球外移|兩側同時靠牆圍堵|用五枚棋子演練球在中間、傳到牆、換邊三個狀態，每次指出最後一名保護者
+2|24|強打易把中路與門前兩個人排在同線|一人提供中路短傳，一人在門前牽制|中路接應者和門前隊友重疊時|錯開深度讓持球者看見兩人|兩人都站在同一條線|排出五個進攻點，從左右兩側持球各看一次，兩次都能分辨短傳點和門前點
+2|20|四防五照搬一般盯人會拉破中間|先看隊友是否補中，再看側牆接球是否失控|側牆接得很穩，中路又沒人補|先收住中路與回傳線|直接離開隊形追到牆邊|放四枚守方棋子，分別模擬穩接與漏接，兩版都指出誰出壓和誰守門前，無人補位時先守中`.split('\n').map((s,i)=>{
+ const [level,code,gap,cue,question,correct,trap,practice]=s.split('|');
+ return {level:Number(level),code,gap,cue,question,correct,trap,practice,order:i+1};
+});
+const byCode=new Map(route.map(x=>[x.code,x]));
+const bands=['入門','基礎','進階'];
+function lessonCard(el,item,expanded=false){
+ el.replaceChildren();
+ if(!item)return;
+ const {code,order,cue,level,practice,question,correct,trap}=item;
+ const key='courtIQ.transfer.v1.'+code;
+ const create=(tag,t,parent=el)=>{
+  const node=document.createElement(tag);node.textContent=t;parent.append(node);return node;
+ };
+ el.style.cssText='display:block;line-height:1.65;background:#edf6f1;color:#153f40;padding:12px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere;text-align:left;font-size:15px';
+ create('strong',bands[level]+' · 第 '+order+' 步　'+cue+'。');
+ const box=create('details','');box.open=expanded;
+ const title=create('summary','換個情況試試看',box);title.style.cssText='cursor:pointer;padding:7px 0;font-weight:bold';
+ const buttons=create('div','',box),message=create('div','',box);
+ message.setAttribute('role','status');
+ create('p','自己練　'+practice+'。',box);
+ const check=create('button','',box);check.type='button';
+ const status=create('div','',box);
+ let record={};
+ try{record=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ function update(){
+  check.textContent=record.done?'✓ 已練完，取消標記':'我已完成自我檢查';
+  status.textContent=(record.tries?'首次判斷'+(record.first?'正確':'需複習')+' · 最近一次'+(record.last?'正確':'需複習')+'。':'')+'自評與階段測驗分開記錄。';
+  title.textContent=record.tries&&!record.last?'再練一次 · 換個情況':'換個情況試試看';
+ }
+ function save(){
+  update();
+  try{localStorage.setItem(key,JSON.stringify(record))}catch{status.textContent='本次結果只保留在畫面上。'}
+ }
+ check.onclick=()=>{record.done=!record.done;save()};
+ function action(b){
+  b.style.cssText='display:block;width:100%;white-space:normal;line-height:1.45;background:white;border:1px solid #78aaa2;border-radius:9px;color:#164b48;padding:10px;margin:6px 0;font-size:15px;height:auto';
+ }
+ action(check);update();
+ function reset(){
+  buttons.replaceChildren();message.textContent='';
+  create('div',question+'？',buttons);
+  for(const option of Math.random()<.5?[correct,trap]:[trap,correct]){
+   const b=create('button',option,buttons);b.type='button';action(b);
+   b.onclick=()=>{
+    const ok=option===correct;
+    if(!record.tries)record.first=ok;
+    record.tries=(record.tries||0)+1;record.last=ok;save();
+    for(const btn of buttons.querySelectorAll('button'))btn.disabled=true;
+    b.style.background=ok?'#c5efda':'#ffdfd2';
+    message.textContent=(ok?'答對了。':'這次先選「'+correct+'」。')+cue+'。';
+    const retry=create('button',ok?'再測一次':'重試',buttons);retry.type='button';action(retry);retry.onclick=reset;
+   };
+  }
+ }
+ reset();
+}
+
+const titles={"10":"自區門後防守：中鋒守門前與後衛交接","11":"自區邊鋒：守住高位與封鎖傳球線","12":"窄幅轉寬幅","13":"反手拉開加假動作","14":"冰上防守：倒滑加速與橫移","15":"急停收球護球","16":"斜拉、壓桿與快射","17":"繞障礙後射正","18":"縮短出手準備時間","19":"冰上繞網擺脫","20":"四防五，側牆接球後要不要出壓","21":"二對二受壓出區與進區","22":"桿跟接球、利用掩護、傳後再接應","23":"射門線太窄時，怎麼再創造空間","24":"強打中路與門前分工","25":"門前接球前辨認防守桿","26":"五人站位、中區分線與門前威脅區","27":"進區前掃視、假切內再走外線","28":"三人繞八字不停球回傳","29":"門後打板傳球與遠側接應","30":"雙人交叉留球與接管時機","31":"冰鞋內側接偏球，再交回球桿","32":"反手挑傳越桿與落點控制","33":"三人深追時，後衛沿板出球再插中路","34":"攻區爭球回撥後的高位轉移","35":"後衛沿牆壓上前先看第三前鋒","36":"中鋒防守折返時急停重啟","37":"低射遠側護腿與第二拍補射","38":"橫傳穿越中路後的接射時機","39":"前壓被過後穿回中路防守","40":"1-3-1 中區防守與板邊夾擊","01":"中區爭球後的五人分工","02":"Post-Up 中區重新組織","03":"自區出球與低位支援","04":"傳後移動與回傳判斷","05":"局部二打一的攻擊選擇","06":"防守側位置與補位","07":"前壓圍堵與三人分工","08":"進攻區低位循環與門後反向","09":"暖身射門：轉向、輪轉與高位接應","B1":"籃球與冰球","B2":"三角形進攻","B3":"防守補位","B4":"攻守轉換","B5":"走位測驗"};
+const $=s=>document.querySelector(s),pick=$('select'),[prev,review,next]=document.querySelectorAll('nav button');
+function progress(){
+ let done=0,right=0;const missed=[];
+ for(const x of route)try{
+ const rec=JSON.parse(localStorage.getItem('courtIQ.transfer.v1.'+x.code));
+ if(rec?.done)done++;if(rec?.last)right++;if(rec?.tries&&!rec.last)missed.push(x.order-1);
+ }catch{}
+ $('progress').value=done;$('#count').textContent='自評練完 '+done+' / 45　最近答對 '+right+'　待複習 '+missed.length;
+ review.disabled=!missed.length;
+ review.onclick=()=>show(missed.find(i=>i>pick.selectedIndex)??missed[0]);
+}
+function show(i){
+ pick.selectedIndex=i;const item=route[i];
+ $('h2').textContent=titles[item.code];
+ $('body>details p').textContent=item.gap+'。';$('body>details').open=false;
+ lessonCard($('main'),item,true);progress();prev.disabled=i===0;next.disabled=i===route.length-1;
+}
+route.forEach(x=>pick.add(new Option(x.order+' · '+bands[x.level]+'　'+titles[x.code],x.code)));
+pick.onchange=()=>show(pick.selectedIndex);prev.onclick=()=>show(pick.selectedIndex-1);next.onclick=()=>show(pick.selectedIndex+1);
+$('main').addEventListener('click',progress);show(0);
+</script></html>

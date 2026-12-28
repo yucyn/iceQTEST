@@ -1,5 +1,6 @@
 'use strict';
 const $ = s => document.querySelector(s);
+const originalDetails=$('details');
 const units = ['籃球與冰球','三角形進攻','防守補位','攻守轉換','走位測驗'];
 // Four snapshots per play, two seconds apart. Last track is the ball or puck.
 const plays=globalThis.iceIntroPlays;
@@ -70,6 +71,10 @@ function button(label,fn){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;
 }
 function lesson(n,r=0){
+ import('./curriculum.js').then(({byCode,lessonCard})=>{
+  if(unit!==n)return;let box=$('#selfStudy');if(!box){box=document.createElement('div');box.id='selfStudy';$('#note').after(box)}
+  lessonCard(box,byCode.get('B'+(n+1)));
+ });
  clearCoach();unit=n;round=r;court=false;locked=n===4;attempted=false;
  if(n!==4||!r)score=0;
  const p=play(), choices=$('#choices'),next=$('#next'), answer=$('#answer');
@@ -79,7 +84,7 @@ function lesson(n,r=0){
  $('#step').textContent=locked?'走位測驗　'+(r+1)+' / 3':'單元 0'+(unit+1)+'　／　教練口訣';
  $('h2').textContent=locked?'你會怎麼走？':p.title;
  $('#prompt').textContent=locked?p.quiz[0]:p.intro;
- $('details').open=false;$('details').hidden=next.hidden=locked;
+ originalDetails.open=false;originalDetails.hidden=next.hidden=locked;
  $('#question').textContent=p.faq[0];$('#why').textContent=p.faq[1];
  next.textContent='下一單元　'+units[n+1]+' →';next.onclick=()=>lesson(n+1);
  if(n===0){
@@ -97,7 +102,7 @@ function lesson(n,r=0){
    if(!attempted)score++;
    locked=false;choices.replaceChildren();
    answer.textContent='答對了！'+p.quiz[4]+(r===2?'　首次答對 '+score+' / 3 題。':'');
-   next.hidden=$('details').hidden=false;
+   next.hidden=originalDetails.hidden=false;
    next.textContent=r===2?'再測一次 ↻':'下一題 →';
    next.onclick=()=>lesson(4,(r+1)%3);demo(false);
   });choices.append(b);
@@ -190,7 +195,7 @@ log.requestCoach=options=>fetch(coachEndpoint,options);
  return {w:600,h:340,defend:t=>p===plays[2]||(p===plays[3]&&t>=2),ball:t=>point(wrong&&p.bad[p.paths.length-1]||p.paths.at(-1),t/2),t:elapsed/1000,end:6,key:[unit,round,wrong,court,locked].join('/'),players,role:'A',blind:locked,playing:!!frame};
 },pause);
 const recommend=mountQuickQuestions(coachForm,pause);
-lesson(0);
+lesson(/^#unit-[1-5]$/.test(location.hash)?Number(location.hash.at(-1))-1:0);
 
 function localTip(q,p,hidden,isBad,at){
  if(hidden)return '先看持球者，再找誰能移動到沒人守的位置。防守時，看看通往左邊球門的路有沒有人擋。';

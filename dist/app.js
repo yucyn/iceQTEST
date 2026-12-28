@@ -1,3 +1,4 @@
+import {byCode,lessonCard,bands} from './curriculum.js';
 import {mountCoach} from './course-coach.js';
 import {mountPractice} from './practice.js';
 import {mountExperiences} from './experiences.js';
@@ -42,7 +43,7 @@ function exportProgress(){const records=COURSES.flatMap(c=>c.cases.map(x=>{let s
 function selectLesson(courseId,caseId){const changedCourse=courseId!==LESSON.id;pause();activateLesson(courseId,caseId);if(changedCourse)state.role=LESSON.defaultRole||'C';try{progress=readProgress(localStorage.getItem(storageKey()));storageWorks=true;}catch{progress=readProgress(null);storageWorks=false;}state.t=0;state.mode='watch';state.guess=null;state.revealed=false;state.future=false;lastPhase=-1;$('roleNote').value=progress.notes[state.role]||'';renderLesson();render();$('saveStatus').textContent=storageWorks?'本情境的紀錄保存在此瀏覽器':'此瀏覽器無法保存；請匯出紀錄備份';}
 function renderLibrary(){
  $('categoryFilters').replaceChildren(...['全部',...new Set(COURSES.map(c=>c.category))].map(category=>{const b=document.createElement('button');b.textContent=category;b.setAttribute('aria-pressed',String(category===categoryFilter));b.onclick=()=>{categoryFilter=category;coursePage=0;renderLibrary();};return b;}));
- const result=getCoursePage(COURSES,{category:categoryFilter,query:courseQuery,page:coursePage,pageSize:COURSE_PAGE_SIZE});coursePage=result.index;$('searchCount').textContent=`找到 ${result.count} 堂`;$('noCourses').hidden=result.count!==0;$('coursePagination').hidden=result.pages<=1;$('previousCoursePage').disabled=coursePage===0;$('nextCoursePage').disabled=coursePage>=result.pages-1;$('coursePageLabel').textContent=`${coursePage+1} / ${result.pages} 頁`;$('directoryCount').textContent=`${COURSES.length} 堂課 · ${scenarios.length} 個情境`;$('currentCourseName').textContent=`目前：${LESSON.number} ${COURSES.find(c=>c.id===LESSON.id).title}`;$('coursePicker').replaceChildren(...result.items.map(c=>{const b=document.createElement('button');b.type='button';b.className='course-card';b.setAttribute('aria-pressed',String(c.id===LESSON.id));const number=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');number.textContent=c.number;title.textContent=c.title;detail.textContent=`${c.cases.length} 個情境 · ${c.focus}`;b.append(number,title,detail);b.onclick=()=>{selectLesson(c.id,c.cases[0].id);$('courseDirectory').open=false;$('courseDirectory').querySelector('summary').focus({preventScroll:true});};return b;}));updateBankProgress();
+ const result=getCoursePage([...COURSES].sort((a,b)=>(byCode.get(a.number)?.order??999)-(byCode.get(b.number)?.order??999)),{category:categoryFilter,query:courseQuery,page:coursePage,pageSize:COURSE_PAGE_SIZE});coursePage=result.index;$('searchCount').textContent=`找到 ${result.count} 堂`;$('noCourses').hidden=result.count!==0;$('coursePagination').hidden=result.pages<=1;$('previousCoursePage').disabled=coursePage===0;$('nextCoursePage').disabled=coursePage>=result.pages-1;$('coursePageLabel').textContent=`${coursePage+1} / ${result.pages} 頁`;$('directoryCount').textContent=`${COURSES.length} 堂課 · ${scenarios.length} 個情境`;$('currentCourseName').textContent=`目前：${LESSON.number} ${COURSES.find(c=>c.id===LESSON.id).title}`;$('coursePicker').replaceChildren(...result.items.map(c=>{const b=document.createElement('button');b.type='button';b.className='course-card';b.setAttribute('aria-pressed',String(c.id===LESSON.id));const number=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');const guide=byCode.get(c.number);number.textContent=c.number+(guide?' · '+bands[guide.level]:'');title.textContent=c.title;detail.textContent=`${c.cases.length} 個情境 · ${guide?.cue||c.focus}`;b.append(number,title,detail);b.onclick=()=>{selectLesson(c.id,c.cases[0].id);$('courseDirectory').open=false;$('courseDirectory').querySelector('summary').focus({preventScroll:true});};return b;}));updateBankProgress();
 }
 $('courseSearch').addEventListener('input',e=>{courseQuery=e.target.value;coursePage=0;renderLibrary();});$('previousCoursePage').onclick=()=>{coursePage--;renderLibrary();};$('nextCoursePage').onclick=()=>{coursePage++;renderLibrary();};
 function nextScenario(){const index=scenarios.findIndex(x=>x.scenario.lesson===LESSON),next=scenarios[(index+1)%scenarios.length];categoryFilter='全部';selectLesson(next.course.id,next.scenario.id);toast('已切換下一個情境；先觀察，再試著預判。');}
@@ -50,6 +51,8 @@ function randomPractice(){const current=LESSON;randomBag=randomBag.filter(x=>x.s
 $('nextScenario').onclick=nextScenario;$('nextPractice').onclick=()=>{nextScenario();document.querySelector('.lesson-heading').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});};$('randomPractice').onclick=randomPractice;
 
 function renderLesson(){
+ let card=$('selfStudy');if(!card){card=document.createElement('div');card.id='selfStudy';document.querySelector('.playback').after(card)}
+ lessonCard(card,byCode.get(LESSON.number));
  document.dispatchEvent(new CustomEvent('coursechange',{detail:LESSON}));
  const course=COURSES.find(c=>c.id===LESSON.id);$('courseTotal').textContent=COURSES.length+' LESSONS';
  const index=scenarios.findIndex(x=>x.scenario.lesson===LESSON);$('scenarioLabel').textContent=`情境 ${String(index+1).padStart(2,'0')} / ${scenarios.length} · ${course.cases.find(c=>c.id===LESSON.caseId).label}`;
@@ -57,7 +60,7 @@ function renderLesson(){
  $('goalies').replaceChildren(...[[130,'#277b76'],[870,'#667774']].map(([x,color])=>{const g=el('g',{transform:`translate(${x} 300)`,'aria-label':x===130?'己方守門員固定示意':'對方守門員固定示意'});g.append(el('circle',{r:15,fill:color,opacity:.55,stroke:'#fff','stroke-width':2}),el('text',{class:'token-label',style:'font-size:11px'},'G'));return g;}));
  renderLibrary();
  $('caseHelp').textContent=LESSON.learningFocus||LESSON.practiceIntro;$('casePanel').hidden=course.cases.length<2;$('casePicker').replaceChildren(...course.cases.map(x=>{const b=document.createElement('button');b.textContent=x.label;b.setAttribute('aria-pressed',String(x.id===LESSON.caseId));b.onclick=()=>selectLesson(course.id,x.id);return b;}));
- document.querySelector('.lesson-index').textContent=LESSON.number;document.querySelector('.lesson-heading .eyebrow').textContent=LESSON.eyebrow;document.querySelector('.lesson-heading h2').textContent=LESSON.title;document.querySelector('.duration').textContent=LESSON.duration+' 秒示範 · 可重播';$('timeline').max=LESSON.duration;$('totalTime').textContent=LESSON.duration.toFixed(1);$('practiceHint').textContent=`在 ${LESSON.checkpoint.toFixed(1)} 秒停住，選你接下來的位置，再看示範。`;
+ document.querySelector('.lesson-index').textContent=LESSON.number;document.querySelector('.lesson-heading .eyebrow').textContent=byCode.has(LESSON.number)?bands[byCode.get(LESSON.number).level]+' · '+course.category:LESSON.eyebrow;document.querySelector('.lesson-heading h2').textContent=LESSON.title;document.querySelector('.duration').textContent=LESSON.duration+' 秒示範 · 可重播';$('timeline').max=LESSON.duration;$('totalTime').textContent=LESSON.duration.toFixed(1);$('practiceHint').textContent=`在 ${LESSON.checkpoint.toFixed(1)} 秒停住，選你接下來的位置，再看示範。`;
  const ticks=LESSON.ticks||(LESSON.number==='02'?['控制球','給邊線','讀防守','向前推進']:['爭球準備','球回後衛','回繞接應','準備進區']);document.querySelectorAll('.timeline-ticks span').forEach((n,i)=>n.textContent=ticks[i]);document.querySelectorAll('.role-switch [data-role]').forEach(b=>b.querySelector('small').textContent=LESSON.roles[b.dataset.role].job);$('neutralView').textContent=LESSON.number!=='01'?'位置放大':'中區放大';$('rinkTitle').textContent=LESSON.title;$('lessonContext').textContent=LESSON.context;if(LESSON.source.url){$('lessonSource').href=LESSON.source.url;$('lessonSource').textContent=LESSON.source.label+' ↗';}else{$('lessonSource').removeAttribute('href');$('lessonSource').textContent=LESSON.source.label;}document.querySelectorAll('.takeaway-grid article').forEach((n,i)=>{n.querySelector('h3').textContent=LESSON.takeaways[i].title;n.querySelector('p').textContent=LESSON.takeaways[i].body;});
 }
 
@@ -91,6 +94,7 @@ function setupHome(){
  function route(){
   const hash=location.hash.slice(1),screen=!hash?'home':['ask','results'].includes(hash)?hash:'courses';
   pause();
+  if($('selfStudy'))$('selfStudy').style.display=screen==='ask'?'none':'block';
   document.body.dataset.screen=screen;
   document.querySelector('#iceBar strong').textContent=({ask:'詢問 AI 教練',results:'我的學習成果',courses:'自由選課'})[screen]||'';
   if(screen==='ask'){coach.open=true;coach.querySelector('summary').tabIndex=-1}
@@ -100,7 +104,9 @@ function setupHome(){
    $('abilityReport').open=true;
   }else document.querySelector('#today>div>strong').textContent='AI 教練自主帶課';
   if(screen==='courses'&&hash==='courses')$('courseDirectory').open=true;
-  if(screen==='ask')coach.scrollIntoView({block:'center'});
+  const direct=COURSES.find(c=>hash==='study-'+c.number);
+  if(direct){selectLesson(direct.id,direct.cases[0].id);$('courseDirectory').open=false;document.querySelector('.role-switch').scrollIntoView({block:'center'})}
+  else if(screen==='ask')coach.scrollIntoView({block:'center'});
   else if(!hash.startsWith('drills'))window.scrollTo(0,0);
   window.dispatchEvent(new Event('resize'));
  }
