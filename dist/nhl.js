@@ -1,3 +1,4 @@
+import {runDrill} from './save-drills.js';
 import {prepareSave,detail,closeup,saveGuide} from './goalie.js';
 import {tracking,edgeArt,defense} from './edge-rink.js';
 import {events} from './nhl-events.js';
@@ -207,7 +208,7 @@ export function mountNHL({request,offline,data,save}){
  #nhlChallenge .light{background:#ecf5f3;color:#185556}
  </style>
  <div style="display:flex;align-items:center;justify-content:space-between"><strong>NHL 實戰挑戰</strong><button class="light close" style="width:auto">關閉</button></div>
- <small class="meta"></small><p class="linkage"></p>
+ <div class="drill" hidden></div><div class="standard"><small class="meta"></small><p class="linkage"></p>
  <svg viewBox="0 0 600 300" role="img" aria-label="往右進攻的戰術示意" style="display:block;width:100%"></svg>
  <input class="scrub" type="range" min="0" step="1" aria-label="逐格檢查 NHL 追蹤" style="width:100%;height:28px;accent-color:#006961" hidden><small class="legend"></small><div class="saveSteps" hidden></div><p class="prompt" aria-live="polite"></p>
  <div class="options"></div>
@@ -218,15 +219,15 @@ export function mountNHL({request,offline,data,save}){
  <a class="film" target="_blank" rel="noopener noreferrer"></a>
  <small class="stats"></small><a class="report light" target="_blank" rel="noopener noreferrer">NHL 官方數據表 ↗</a>
  <a class="article light" target="_blank" rel="noopener noreferrer">比賽事件紀錄 ↗</a><button class="done">完成挑戰</button></div>
- <button class="restart light">重看開場</button>`;
+ <button class="restart light">重看開場</button></div>`;
  const $=s=>el.querySelector(s),put=(s,v)=>$(s).textContent=v;
- let frame,ctrl,version=0;
+ let stopDrill,frame,ctrl,version=0;
  const close=()=>el.close();
  $('.close').onclick=$('.done').onclick=close;
- el.onclose=()=>{if(el.open)return;version++;ctrl?.abort();cancelAnimationFrame(frame);if(location.hash.startsWith('#nhl'))history.replaceState(null,'',location.pathname+location.search);};
+ el.onclose=()=>{if(el.open)return;stopDrill?.();version++;ctrl?.abort();cancelAnimationFrame(frame);if(location.hash.startsWith('#nhl'))history.replaceState(null,'',location.pathname+location.search);};
  function open(rows,direct=false){
   if(el.open)return;
-  const match=direct==='save'?{c:originals[0],code:'37'}:direct?choose(rows):choose(rows,data.nhl,data.checks);if(!match)return;
+  $('.standard').hidden=false;$('.drill').hidden=true;const match=direct==='save'?{c:originals[0],code:'37'}:direct?choose(rows):choose(rows,data.nhl,data.checks);if(!match)return;
   const {c,code}=match,g=byCode.get(c.code||code);
   const token=++version;
   let choice;
@@ -318,7 +319,17 @@ export function mountNHL({request,offline,data,save}){
    }catch{if(token===version)put('.coach',fallback)}finally{clearTimeout(timer)}
   };
  }
- const direct=()=>{if(location.hash==='#nhl-save')return open([],'save');const m=location.hash.match(/^#nhl(?:-(B[1-5]|\d\d))?$/);if(m)open([{code:m[1]||'05'}],true)};
+ const direct=()=>{
+  const stop=location.hash.match(/^#nhl-stop([123])$/);
+  if(stop){
+   version++;cancelAnimationFrame(frame);ctrl?.abort();stopDrill?.();
+   $('.standard').hidden=true;$('.drill').hidden=false;
+   if(!el.open)el.showModal();
+   stopDrill=runDrill(el,Number(stop[1])-1,{request,offline,data,save});
+   return;
+  }
+  if(el.open&&!$('.drill').hidden){stopDrill?.();el.close()}
+  if(location.hash==='#nhl-save')return open([],'save');const m=location.hash.match(/^#nhl(?:-(B[1-5]|\d\d))?$/);if(m)open([{code:m[1]||'05'}],true)};
  window.addEventListener('hashchange',direct);queueMicrotask(direct);
  return open;
 }
