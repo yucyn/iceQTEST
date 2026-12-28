@@ -1,3 +1,4 @@
+import {mountNHL} from './nhl.js';
 import {singleRun,decisionPoints,comparison} from './freeze.js';
 import {readPair} from './read-pair.js';
 import {facts,lookup,cite,checks,scope,sources as officialSources} from './evidence.js';
@@ -200,6 +201,7 @@ export function mountDaily(pause,request,offline){
   const old=JSON.parse(localStorage.getItem(key));
   if(Array.isArray(old?.history))data=old;
  }catch{}
+ const challenge=mountNHL({request,offline,data,save});
  const picker=document.querySelector('#dailyPick');
  const resolve=item=>{
   const idx=item.uid?byUID.get(item.uid):item.idx,b=bank[idx];
@@ -841,7 +843,8 @@ export function mountDaily(pause,request,offline){
   if(run.day)note.textContent=run.day+' 任務完成，本週已完成 '+Object.keys(data.weeks[run.week].done).length+'/7 天。'+note.textContent;
   choices.append(note);
   document.querySelector('#dailyLevel').value='自動';picker.value='';
-  narrate(text.textContent);delete data.active;save();status();dialog.scrollTop=0;
+  delete data.active;save();status();dialog.scrollTop=0;
+  challenge(run.tasks.map(x=>({code:bank[x.idx].guide.code,miss:!!(x.miss||x.check?.failed)})));
   next.textContent=upcoming.type?'開始'+upcoming.type:'完成並返回';next.onclick=()=>{if(!upcoming.type){dialog.close();return}run=upcoming;data.active=run;save();status();$('.dgClose').textContent='稍後繼續';start()};$('.dgClose').textContent='關閉';
  }
  $('.dgPlay').onclick=()=>{if(playing){silence();stop()}else play()};
