@@ -17,7 +17,7 @@ function link(box,label,url){const a=document.createElement('a');a.href=url;a.te
 document.querySelector('#total').textContent=Object.entries(scope).map(([k,v])=>v+' '+Object.values(checks).filter(x=>x.level===k).length+' 個').join(' · ');
 for(const {code} of route){
  const c=COURSES.find(x=>x.number===code),ref=checks[code];if(!ref)continue;
- const box=row('units',code+'　'+(c?.title||['籃球與冰球','三角形進攻','防守補位','攻守轉換','走位測驗'][+code[1]-1]),scope[ref.level]+'。'+ref.note);
+ const box=row('units',code+'　'+(c?.title||['籃球與冰球','三角形進攻','防守補位','攻守轉換','停格判讀'][+code[1]-1]),scope[ref.level]+'。'+ref.note);
  for(const {label,url} of sources(ref.ids)){link(box,label,url);box.append(document.createElement('br'))}
  link(box,'查看示範',c?'./#study-'+code:'beginner.html#unit-'+code[1])
 }

@@ -11,7 +11,7 @@ import {readProgress} from './engine.js';
 const key='courtIQ.daily.v1';
 import './intro-plays.js';
 const levels=['入門','基礎','進階'];
-const basics=['籃球與冰球','三角形進攻','防守補位','攻守轉換','走位測驗'];
+const basics=['籃球與冰球','三角形進攻','防守補位','攻守轉換','停格判讀'];
 const topics=[...COURSES.map(c=>c.title),...basics];
 function stage(l,n){
  const item=byCode.get(l.number);if(item)return item.level;
@@ -28,7 +28,7 @@ const main=COURSES.flatMap((course,n)=>course.cases.map(s=>({
 const legacy=main.filter(x=>x.n<8&&!(x.n===5&&x.l.caseId==='practice-009'));
 const bank=[...legacy,...main.filter(x=>!legacy.includes(x))];
 for(const [i,k] of [0,1,2,3,1,2,0].entries()){
- const play=JSON.parse(JSON.stringify(globalThis.iceIntroPlays[k]).replaceAll('紅隊','對方').replaceAll('藍隊','我方')),focus=['A','C','B','C'][k];
+ const play=JSON.parse(JSON.stringify(i>=4?globalThis.iceReadClips[i-4]:globalThis.iceIntroPlays[k]).replaceAll('紅隊','對方').replaceAll('藍隊','我方')),focus=['A','C','B','C'][k];
  const paths=play.paths.map(path=>[0,1,2,3].map(j=>[j*2,path[j*2]*1000/600,path[j*2+1]*600/340]));
  const roles={},opponents={};
  paths.slice(0,-1).forEach((points,j)=>{
@@ -68,7 +68,7 @@ function assess(history){
   let saved=readProgress(null);
   if(!focus)try{saved=readProgress(localStorage.getItem(storageKey(l)))}catch{}
   const past=history.filter(h=>h.idx===idx);
-  const candidates=(focus?[focus]:Object.keys(l.roles)).map(id=>{
+  const candidates=(focus?[focus]:l.number==='28'?['C','LW']:Object.keys(l.roles)).map(id=>{
    const r=l.roles[id],h=past.filter(x=>x.id===id),p=saved.predictions[id];
    const ok=h.length?h.at(-1).ok:p?distance(p,point(l,id,l.predictionTime))<=55:null;
    const primary=r.prediction===l.practiceIntro||r.prediction?.startsWith(l.practiceIntro+' ');
