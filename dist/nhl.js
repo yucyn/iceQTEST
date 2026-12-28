@@ -1,3 +1,5 @@
+import {pair} from './save-sync.js';
+import {timings} from './nhl-timings.js';
 import {runDrill} from './save-drills.js';
 import {prepareSave,detail,closeup,saveGuide} from './goalie.js';
 import {tracking,edgeArt,defense} from './edge-rink.js';
@@ -221,10 +223,10 @@ export function mountNHL({request,offline,data,save}){
  <a class="article light" target="_blank" rel="noopener noreferrer">比賽事件紀錄 ↗</a><button class="done">完成挑戰</button></div>
  <button class="restart light">重看開場</button></div>`;
  const $=s=>el.querySelector(s),put=(s,v)=>$(s).textContent=v;
- let stopDrill,frame,ctrl,version=0;
+ let movie,stopDrill,frame,ctrl,version=0;
  const close=()=>el.close();
  $('.close').onclick=$('.done').onclick=close;
- el.onclose=()=>{if(el.open)return;stopDrill?.();version++;ctrl?.abort();cancelAnimationFrame(frame);if(location.hash.startsWith('#nhl'))history.replaceState(null,'',location.pathname+location.search);};
+ el.onclose=()=>{if(el.open)return;movie?.();movie=null;stopDrill?.();version++;ctrl?.abort();cancelAnimationFrame(frame);if(location.hash.startsWith('#nhl'))history.replaceState(null,'',location.pathname+location.search);};
  function open(rows,direct=false){
   if(el.open)return;
   $('.standard').hidden=false;$('.drill').hidden=true;const match=direct==='save'?{c:originals[0],code:'37'}:direct?choose(rows):choose(rows,data.nhl,data.checks);if(!match)return;
@@ -237,7 +239,7 @@ export function mountNHL({request,offline,data,save}){
   put('.meta',title+' · '+c.time);
   put('.linkage',c.savePlay?'撲救判讀 · 第一球之後，誰能先碰到球？':code+(match.weak?' 補強':' 實戰')+' · '+(c.code&&c.code!==code?'換情境 '+c.code+' · ':'')+(c.code?byCode.get(c.code).cue:bridge[code]));
   const edge=tracking(c),missing=edge&&!edge.players.some(r=>r[0]==='a');
-  const svg=$('svg'),scrub=$('.scrub');
+  const svg=$('.standard svg'),scrub=$('.scrub');
   scrub.hidden=true;
   const panel=$('.saveSteps');
   panel.hidden=true;
@@ -277,20 +279,35 @@ export function mountNHL({request,offline,data,save}){
    }
    step(start);
   };
+  let revealed=false;
   function intro(){
    $('.options').replaceChildren();$('form').hidden=true;
    put('.prompt',c.savePlay?'看 74 號門將和身旁的 19 號。':missing?'觀察冰球與防守者，預判出手區。':edge?'看 '+edge.number+' 號與守方的距離，想想下一步。':'觀察橘色的'+c.who+'，想想下一步。');
-   animate(false,()=>{
+   animate(false,freeze);
+  }
+  function freeze(){
+    if(revealed||choice)return;
+    $(".options").replaceChildren();
     put('.prompt','停格 · '+(edge?c.ask.replace('橘色 A',edge.number+' 號').replace(/\b[AB]\b/,edge.number+' 號'):c.ask));
     for(const a of Math.random()<.5?[c.a,c.b]:[c.b,c.a]){
      const btn=document.createElement('button');btn.textContent=a;$('.options').append(btn);
      btn.onclick=()=>{
-      choice=a;$('.options').replaceChildren();put('.prompt','你選「'+a+'」。哪個線索讓你這樣判斷？');$('form').hidden=false;$('textarea').value='';
+      movie?.hold();choice=a;$('.options').replaceChildren();put('.prompt','你選「'+a+'」。哪個線索讓你這樣判斷？');$('form').hidden=false;$('textarea').value='';
      };
     }
+  }
+  const clock=timings[c.video];
+  if(clock&&edge){
+   movie=pair($('.standard'),null,edge,c.video,t=>{
+    scrub.value=Math.round(t);paint(t,revealed);
+   },()=>cancelAnimationFrame(frame),{
+    start:clock.goal-edge.end/10,duration:clock.duration,
+    notes:['觀察 '+edge.number+' 號與防守者的距離。',c.a,c.why],
+    begin(){if(!choice&&!revealed){$('.options').replaceChildren();put('.prompt','看球與防守者，停格後預判。')}},
+    freeze
    });
   }
-  $('.restart').onclick=intro;intro();
+  $('.restart').onclick=()=>{choice=null;$('form').hidden=true;if(!movie?.restart())intro()};intro();
   $('form').onsubmit=async e=>{
    e.preventDefault();const reason=$('textarea').value.trim();
    if(!reason||!choice||$('form').hidden)return;
@@ -305,12 +322,14 @@ export function mountNHL({request,offline,data,save}){
    $('.report').href=c.report||gameLink(c.game);$('.article').href=c.article;
    const fallback='本機複習 · '+g.cue+'。回看你寫的理由「'+reason+'」，有提到對手或隊友的位置嗎？';
    put('.coach',offline()?fallback:'AI 教練正在看你的理由…');
-   $('.again').onclick=()=>{el.scrollTop=0;animate(true)};
+   revealed=true;
+   $('.again').onclick=()=>{el.scrollTop=0;if(movie)movie.review();else animate(true)};
+   if(movie){$('.review').hidden=false;scrub.hidden=false;movie.review()}else
    animate(true,()=>{$('.review').hidden=false;scrub.hidden=!edge;panel.hidden=!c.savePlay});
    const record={code,video:c.video,time:c.time,same,date:Date.now()};data.nhl=[...(data.nhl||[]),record].slice(-100);save();
    if(offline())return;
    const ac=ctrl=new AbortController(),timer=setTimeout(()=>ac.abort(),14500);
-   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照實戰評論判讀，不要把不同選擇直接判錯。';
+   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。請對照停格、出手與防守反應，指出一個值得慢放重看的動作，勿把不同選擇直接判錯。';
    try{
     const r=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:reason})});
     const result=await r.json();
@@ -322,7 +341,7 @@ export function mountNHL({request,offline,data,save}){
  const direct=()=>{
   const stop=location.hash.match(/^#nhl-stop([123])$/);
   if(stop){
-   version++;cancelAnimationFrame(frame);ctrl?.abort();stopDrill?.();
+   movie?.();movie=null;version++;cancelAnimationFrame(frame);ctrl?.abort();stopDrill?.();
    $('.standard').hidden=true;$('.drill').hidden=false;
    if(!el.open)el.showModal();
    stopDrill=runDrill(el,Number(stop[1])-1,{request,offline,data,save});
