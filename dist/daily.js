@@ -596,7 +596,7 @@ export function mountDaily(pause,request,offline){
    });return;
   }
   if(c.step==='repair'){
-   const drill=repair(c.reason,g);
+   const drill=repair(c.reason,g,c.variant);
    pair(prompts[c.reason]+drill.question,drill.right,drill.wrong,ok=>{
     c.support=ok;c.step='reviewCue';
    });return;
@@ -607,14 +607,14 @@ export function mountDaily(pause,request,offline){
    });return;
   }
   if(c.step==='explain'){
-   pair(v.q+'。你剛才選「'+(c.action?v.yes:v.no)+'」。哪個理由符合現況？',v.why,v.other,ok=>{
+   pair(v.q+'？你剛才選「'+(c.action?v.yes:v.no)+'」。哪個理由符合現況？',v.why,v.other,ok=>{
     c.explanation=ok;if(!ok)c.failed=true;
     c.step=c.failed&&c.reason==null?'reason':'result';
    });return;
   }
   if(c.step==='reviewCue'){
-   const drill=repair(c.reason,g);
-   text.textContent=(c.support?'抓到重點了。':'先抓住這個線索。')+drill.right+'。';
+   const drill=repair(c.reason,g,c.variant);
+   text.textContent=(c.support?'抓到重點了。':'再看一次。')+(c.reason===2?'先排除「'+drill.right+'」，因為'+v.why:drill.right)+'。';
    next.hidden=false;next.textContent=c.action==null?'換個情況試試':'看教練解析';
    next.onclick=()=>{c.step=c.action==null?'action':'result';save();interaction()};
    narrate(text.textContent);return;
@@ -695,8 +695,8 @@ export function mountDaily(pause,request,offline){
   const missed=rows.filter(r=>!r.ok).map(r=>topics[r.n]+'的'+bank[r.idx].l.roles[r.id].name);
   const recent=data.history.slice(-12),weak=topics.map((topic,n)=>({topic,miss:recent.filter(r=>r.n===n&&!r.ok).length})).sort((a,b)=>b.miss-a.miss)[0];
   $('.dgMeta').textContent='今日訓練完成 · '+run.level;
-  $('h2').textContent='首次答對 '+score+' / 3';
-  text.textContent=(missed.length?'已重練成功：'+missed.join('、')+'。':'三段都一次答對。')+(weak.miss?'最近 '+recent.length+' 題中，「'+weak.topic+'」有 '+weak.miss+' 題需要重練。':'接著可以換位置練習。');
+  $('h2').textContent='動畫預判首次答對 '+score+' / 3';
+  text.textContent=(missed.length?'已重練成功：'+missed.join('、')+'。':'三段動畫預判都一次答對。')+(weak.miss?'最近 '+recent.length+' 題中，「'+weak.topic+'」有 '+weak.miss+' 題需要重練。':'接著可以換位置練習。');
   const checks=run.tasks.filter(x=>x.check);
   if(checks.length)text.textContent+=' 變化題走位和理由都答對 '+checks.filter(x=>!x.check.failed).length+' / '+checks.length+'。'+(checks.some(x=>x.check.failed||x.check.missedMotion)?'已排入換情境複習。':'');
   choices.replaceChildren();

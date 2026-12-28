@@ -138,9 +138,9 @@ export function variation(item,alternate){
  const v=variants.get(item.code),why=explanations[item.order-1];
  return alternate?{...v,other:why}:{q:item.question,yes:item.correct,no:item.trap,why,other:v.why};
 }
-export function repair(reason,item){
- const v=variants.get(item.code);
+export function repair(reason,item,alternate=false){
+ const v=variation(item,alternate);
  if(reason===0)return {question:'先把視線移開冰球。這次要檢查哪個條件？',right:item.cue,wrong:'只看持球者最後滑到哪裡'};
- if(reason===1)return {question:v.q+'。哪個線索改變了決定？',right:v.why,wrong:v.misconception};
- return {question:'拆成一步練。'+v.q+'？',right:v.yes,wrong:v.no};
+ if(reason===1)return {question:v.q+'？先確認哪個條件？',right:v.why,wrong:'等動畫結束再照著終點移動'};
+ return {question:'先排除一個不合適的動作。'+v.q+'？哪個選項要先排除？',right:v.no,wrong:v.yes};
 }
