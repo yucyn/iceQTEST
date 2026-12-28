@@ -37,3 +37,4 @@ for(const [q,key] of [['反手挑傳','sauce'],['冰鞋接偏球','skate'],['中
 }
 assert.equal(checks.B5.level,'P');
 assert.equal(checks['31'].level,'D');
+assert.equal(lookup('反手挑傳怎麼練？').sources.length,1);
