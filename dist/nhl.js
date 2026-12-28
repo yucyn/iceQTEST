@@ -3,10 +3,7 @@ import {events} from './nhl-events.js';
 import {games,gameLine,gameLink} from './evidence.js';
 import {byCode} from './curriculum.js';
 const links=[
- [
-  "https://www.nhl.com/video/bobrovsky-blanks-oilers-6354654889112",
-  "https://www.nhl.com/oilers/news/live-coverage-oilers-at-panthers-game-1-06-08-24"
- ],
+ ["https://www.nhl.com/video/edm-fla-tkachuk-scores-ppg-against-stuart-skinner-6374210556112","https://www.nhl.com/scores/htmlreports/20242025/PL030414.HTM"],
  [
   "https://www.nhl.com/video/recap-panthers-at-oilers-6-13-24-6354976753112",
   "https://www.nhl.com/news/florida-panthers-edmonton-oilers-game-3-recap-june-13"
@@ -34,10 +31,14 @@ const links=[
 ];
 // Schematic keyframes: lead-in, freeze, decision, execution, outcome. Not tracking data.
 const originals=[
- {game:1,time:'第一節剩 5:36',film:'撲救集錦',theme:'單刀封角',codes:'06 14 16 17 36 37',
- ask:'Henrique 單刀逼近。你是守門員，預判他低射時怎麼移動？',a:'跟著球調整，伸護腿封低角',b:'先往另一側移動，放掉近側',
- result:'Bobrovsky 用左護腿擋下 Henrique 的單刀。這場他擋下 32 次射正。',why:'先看球離開桿面的方向。護腿封住下方後，射手原本看到的空隙就縮小了。',other:'太早往另一側移，可能讓持球者看見空隙。',
- who:'守門員',focus:'G',alt:[531,120],G:[533,151,526,150,520,154,520,160,520,169],A:[405,130,447,143,465,155,481,161,491,168],D:[350,122,380,118,401,128,414,137,428,144],P:[415,135,458,148,476,160,494,166,520,169]},
+ {game:4,year:2025,time:'第 1 節 16:54–16:56',film:'撲救與補射',theme:'撲救後的第二點',codes:'06 14 16 17 36 37',savePlay:true,
+ id:'2024030414',event:394,report:'https://www.nhl.com/scores/htmlreports/20242025/GS030414.HTM',score:[5,4],sog:[35,40],
+ ask:'13 號 Reinhart 準備射門。守門員 Skinner 擋下第一球之後，下一個危險在哪裡？',
+ a:'門側的 19 號可能先碰到反彈球',b:'球會留在門將身前，可先原地壓球',
+ result:'16:54，Skinner 擋下 Reinhart 的腕射。16:56，Tkachuk 從門側補射，讓美洲豹以 2 比 0 領先。',
+ why:'第一球擋住後，球仍往門側移動。守門員要找回球的位置，隊友則要留意第二名射手的桿面。',
+ other:'只有在球仍在可控制範圍內時，才有機會原地壓球。',
+ who:'守門員',focus:'G',alt:[545,153]},
  {game:3,time:'第二節 15:31',film:'全場精華',theme:'沿牆搶回反攻',codes:'02 03 11 13 15 19 21 27 33',
  ask:'美洲豹剛在防區板牆邊贏下球權。B 是 Barkov，看到前面只剩一名守方，下一步呢？',a:'向前拉開，接長傳形成二打一',b:'回到持球者身旁接短傳',
  result:'Reinhart 長傳找到 Barkov，和 Rodrigues 形成二打一，由 Barkov 射進，比分變成 4 比 1。',why:'板邊隊友已控制住球，前方又有接球線，拉開才能把回追者留在身後。',other:'短傳能保球，但可能讓對方有時間回防。',
@@ -62,7 +63,7 @@ const originals=[
  ask:'Ceci 在後方控球，B（Janmark）前方有縱向傳線。怎麼利用空間？',a:'把握進區時機，向前接長傳',b:'橫向靠近後衛要短傳',
  result:'Ceci 長傳讓 Janmark 形成單刀，追成 1 比 1。油人最後仍以 1 比 2 落敗。',why:'無球者先找能接到球的方向，再掌握過藍線的時機。一次快攻成功不代表能贏下整場。',other:'橫移可保留短傳，但會縮小身後接球的空間。',
  who:'B',focus:'B',alt:[183,99],A:[86,88,130,97,169,94,215,111,296,118],B:[210,216,267,198,363,181,452,165,499,153],D:[272,135,302,125,342,122,396,134,441,138],P:[97,93,141,102,376,178,463,161,550,150]}
-].map((x,i)=>({...x,edgeKey:[null,'33e','34a','35a','35e','37a','37b'][i],video:links[i][0],article:links[i][1],codes:x.codes.split(' ')}));
+].map((x,i)=>({...x,edgeKey:['44b','33e','34a','35a','35e','37a','37b'][i],video:links[i][0],article:links[i][1],codes:x.codes.split(' ')}));
 const bridge={
  "10": "從防守角度看，誰該接手門前的人？",
  "11": "邊鋒從防守轉為出區接應時，先看哪裡？",
@@ -137,8 +138,8 @@ function makeCase(v){
  return {...v,time,theme:style,film:'進球片段',who:'A',focus:'A',codes:[code],a,b,result,why,
   ask:prior+ask+' 預判橘色 A 的最後出手點。',
   other:wide?'再往門前移動，可能錯過當下的射線。':'留在外圍可以接應，但離球門更遠。',
-  alt,A,B,D,P,article:'https://www.nhl.com/scores/htmlreports/'+v.season+'/PL03'+String(v.id).slice(-4)+'.HTM',
-  report:'https://www.nhl.com/scores/htmlreports/'+v.season+'/GS03'+String(v.id).slice(-4)+'.HTM'};
+  alt,A,B,D,P,article:'https://www.nhl.com/scores/htmlreports/'+v.season+'/PL'+String(v.id).slice(-6)+'.HTM',
+  report:'https://www.nhl.com/scores/htmlreports/'+v.season+'/GS'+String(v.id).slice(-6)+'.HTM'};
 }
 export const dedicated=events.map(makeCase);
 export const cases=[...dedicated,...originals];
@@ -224,13 +225,15 @@ export function mountNHL({request,offline,data,save}){
  el.onclose=()=>{if(el.open)return;version++;ctrl?.abort();cancelAnimationFrame(frame);if(location.hash.startsWith('#nhl'))history.replaceState(null,'',location.pathname+location.search);};
  function open(rows,direct=false){
   if(el.open)return;
-  const match=direct?choose(rows):choose(rows,data.nhl,data.checks);if(!match)return;
+  const match=direct==='save'?{c:originals[0],code:'37'}:direct?choose(rows):choose(rows,data.nhl,data.checks);if(!match)return;
   const {c,code}=match,g=byCode.get(c.code||code);
   const token=++version;
   let choice;
   el.showModal();el.scrollTop=0;
-  put('.meta',(c.year||2024)+' 史丹利盃決賽 · 第 '+c.game+' 戰 · '+c.time);
-  put('.linkage',code+(match.weak?' 補強':' 實戰')+' · '+(c.code&&c.code!==code?'換情境 '+c.code+' · ':'')+(c.code?byCode.get(c.code).cue:bridge[code]));
+  const title=c.matchTitle||((c.year||2024)+' 史丹利盃決賽 · 第 '+c.game+' 戰');
+  const opponent=c.matchTitle?'鴨隊':'美洲豹';
+  put('.meta',title+' · '+c.time);
+  put('.linkage',c.savePlay?'撲救判讀 · 第一球之後，誰能先碰到球？':code+(match.weak?' 補強':' 實戰')+' · '+(c.code&&c.code!==code?'換情境 '+c.code+' · ':'')+(c.code?byCode.get(c.code).cue:bridge[code]));
   const edge=tracking(c),missing=edge&&!edge.players.some(r=>r[0]==='a');
   const svg=$('svg'),scrub=$('.scrub');
   scrub.hidden=true;
@@ -240,10 +243,10 @@ export function mountNHL({request,offline,data,save}){
   }
   svg.setAttribute('viewBox',edge?'0 0 600 255':'0 0 600 300');
   $('.method').hidden=!edge;$('.method').open=false;
-  put('.legend',edge?'NHL EDGE · '+edge.team+' 往右攻。'+(missing?'缺 '+edge.number+' 號射手軌跡，僅標出手點。':'橘色 '+edge.number+' 號，綠色隊友，灰色守方。')+'黑線是球路，取樣點之間以動畫補足。'+(edge.lost?'缺幀處不連線。':''):'教學示意 · 此撲救無逐幀追蹤，所有位置及路線均為推演。');
+  put('.legend',c.savePlay?'NHL EDGE · 雙圈 74 號是門將，綠色 13 號先射，橘色 19 號在門側。黑線是球路。':edge?'NHL EDGE · '+edge.team+' 往右攻。'+(missing?'缺 '+edge.number+' 號射手軌跡，僅標出手點。':'橘色 '+edge.number+' 號，綠色隊友，灰色守方。')+'黑線是球路，取樣點之間以動畫補足。'+(edge.lost?'缺幀處不連線。':''):'教學示意 · 此撲救無逐幀追蹤，所有位置及路線均為推演。');
   if(edge){
    $('.source').href=edge.url;
-   put('.limits','在官方賽事頁選同一節次與時間的 EDGE | Goal Visualizer。追蹤約每秒 10 筆，統一往右進攻。短線顯示近期移動，雙圈是守門員。拖動時間軸可逐格看，紫色點線連接停格時距射手最近、兩個時點皆有資料的守方非門將。停格與出手時刻為估算，橘圈是官方事件點。追蹤可能含換人中的球員。球線不代表已確認每次觸球、傳球意圖或球的高度。防守目的與紅色假設均未核實。');
+   put('.limits',(c.savePlay?'第一射與補射都有事件紀錄，門將觸球時刻由冰球位置估算，沒有手套或護腿的個別座標。':'')+'在官方賽事頁選同一節次與時間的 EDGE | Goal Visualizer。追蹤約每秒 10 筆，統一往右進攻。短線顯示近期移動，雙圈是守門員。拖動時間軸可逐格看，紫色點線連接停格時距射手最近、兩個時點皆有資料的守方非門將。停格與出手時刻為估算，橘圈是官方事件點。追蹤可能含換人中的球員。球線不代表已確認每次觸球、傳球意圖或球的高度。防守目的與紅色假設均未核實。');
   }
   put('.readout',edge?'官方影片說明／賽報 · '+edge.note+'。'+defense(edge):'本球只有影片及賽事紀錄可核對。');
   put('.privacy',offline()?'本機對照，不上傳理由。':'理由送至 Cloudflare 分析，請勿填寫個資。');
@@ -265,7 +268,7 @@ export function mountNHL({request,offline,data,save}){
   };
   function intro(){
    $('.options').replaceChildren();$('form').hidden=true;
-   put('.prompt',missing?'觀察冰球與防守者，預判出手區。':edge?'看 '+edge.number+' 號與守方的距離，想想下一步。':'觀察橘色的'+c.who+'，想想下一步。');
+   put('.prompt',c.savePlay?'看 74 號門將和身旁的 19 號。':missing?'觀察冰球與防守者，預判出手區。':edge?'看 '+edge.number+' 號與守方的距離，想想下一步。':'觀察橘色的'+c.who+'，想想下一步。');
    animate(false,()=>{
     put('.prompt','停格 · '+(edge?c.ask.replace('橘色 A',edge.number+' 號').replace(/\b[AB]\b/,edge.number+' 號'):c.ask));
     for(const a of Math.random()<.5?[c.a,c.b]:[c.b,c.a]){
@@ -282,10 +285,10 @@ export function mountNHL({request,offline,data,save}){
    if(!reason||!choice||$('form').hidden)return;
    $('form').hidden=$('.restart').hidden=true;el.scrollTop=0;
    const same=choice===c.a;
-   put('.prompt',edge?(same?'預判符合實戰。':'紅色為你的假設，未經追蹤驗證。')+(missing?'射手軌跡缺失，請看黑色球線與橘圈。':'比較橘色走位與灰色防守反應。'):'路線為示意，請對照官方撲救影片。');
-   put('.actual',c.result+(c.at?' 此球後油人 '+c.at[0]+' 比 '+c.at[1]+' 美洲豹。':''));
+   put('.prompt',c.savePlay?'先看 74 號擋下第一球，再追黑點。紅色虛線若出現，代表未發生的假設。':edge?(same?'預判符合實戰。':'紅色為你的假設，未經追蹤驗證。')+(missing?'射手軌跡缺失，請看黑色球線與橘圈。':'比較橘色走位與灰色防守反應。'):'路線為示意，請對照官方撲救影片。');
+   put('.actual',c.result+(c.at?' 此球後油人 '+c.at[0]+' 比 '+c.at[1]+' '+opponent+'。':''));
    put('.explain','戰術判讀（推論） · '+c.why+(same?'':c.other)+' 這是單次比賽案例，其他走法的結果無法確定。');
-   put('.stats','全場數據 · '+(c.score?'油人對美洲豹，終場 '+c.score.join(' 比 ')+'，射正 '+c.sog.join(' 比 ')+'。':gameLine(games[c.game-1]))+' 時間為節內比賽時間，非影片進度。');
+   put('.stats','全場數據 · '+(c.score?'油人對'+opponent+'，終場 '+c.score.join(' 比 ')+'，射正 '+c.sog.join(' 比 ')+'。':gameLine(games[c.game-1]))+' 時間為節內比賽時間，非影片進度。');
    $('.film').href=c.video;put('.film','看 NHL 官方'+c.film+' ↗');
    $('.report').href=c.report||gameLink(c.game);$('.article').href=c.article;
    const fallback='本機複習 · '+g.cue+'。回看你寫的理由「'+reason+'」，有提到對手或隊友的位置嗎？';
@@ -295,7 +298,7 @@ export function mountNHL({request,offline,data,save}){
    const record={code,video:c.video,time:c.time,same,date:Date.now()};data.nhl=[...(data.nhl||[]),record].slice(-100);save();
    if(offline())return;
    const ac=ctrl=new AbortController(),timer=setTimeout(()=>ac.abort(),14500);
-   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+(c.year||2024)+' 決賽第'+c.game+'戰。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照實戰評論判讀，不要把不同選擇直接判錯。';
+   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照實戰評論判讀，不要把不同選擇直接判錯。';
    try{
     const r=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:reason})});
     const result=await r.json();
@@ -304,7 +307,7 @@ export function mountNHL({request,offline,data,save}){
    }catch{if(token===version)put('.coach',fallback)}finally{clearTimeout(timer)}
   };
  }
- const direct=()=>{const m=location.hash.match(/^#nhl(?:-(B[1-5]|\d\d))?$/);if(m)open([{code:m[1]||'05'}],true)};
+ const direct=()=>{if(location.hash==='#nhl-save')return open([],'save');const m=location.hash.match(/^#nhl(?:-(B[1-5]|\d\d))?$/);if(m)open([{code:m[1]||'05'}],true)};
  window.addEventListener('hashchange',direct);queueMicrotask(direct);
  return open;
 }

@@ -16,6 +16,7 @@ function matchup(e){
  return {a,d,at,to};
 }
 export function defense(e){
+ if(e.keeper)return '門將位置來自 EDGE，無法確認用哪一件護具擋球。';
  const {a,d,at,to}=matchup(e);
  if(!a)return '射手缺少追蹤點，無法計算與防守者的距離。';
  if(!d||!position(a,at)||!position(a,to))return '缺少完整對位資料。';
@@ -42,7 +43,7 @@ export function edgeArt(c,t,alternate){
   const token='<g transform="translate('+pt.join(' ')+')"><circle r="'+radius+'" fill="'+color[k]+'" stroke="white" stroke-width="1.6"/>'+(puck?'':'<text text-anchor="middle" y="5" fill="white" font-size="14" font-weight="700">'+n+'</text>')+(goalie?'<circle r="14" stroke="'+color[k]+'" fill="none" stroke-width="1.6"/>':'')+'</g>';
   discs+=token;
  }
- if(t>=e.pause&&t<=e.releaseAt){
+ if(!e.keeper&&t>=e.pause&&t<=e.releaseAt){
   const {d}=matchup(e);
   const from=position(a,t),to=position(d,t);
   if(from&&to)s+='<g stroke-dasharray="3 6">'+line(from,to,'#7046b8',2.6)+'</g>';
@@ -51,10 +52,14 @@ export function edgeArt(c,t,alternate){
   const p=position(row,t);if(!p)return '';
   return '<g transform="translate('+p.join(' ')+')"><circle r="'+r+'" fill="'+color+'" stroke="white" stroke-width="2"/><text font-weight="700" font-size="16" text-anchor="middle" y="5" fill="white">'+label+'</text></g>';
  };
- if(alternate&&t>=e.pause){
-  const p=position(a,e.pause),q=[c.alt[0],c.alt[1]*.85];
+ if(alternate&&t>=(e.saveAt??e.pause)){
+  const p=e.keeper?position(e.players.find(r=>r[0]==='p'),e.saveAt):position(a,e.pause),q=[c.alt[0],c.alt[1]*.85];
   if(p)s+='<g stroke-dasharray="9 7">'+line(p,q,'#b8215a',4)+'</g>';
   s+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="14" stroke="#b8215a" fill="none" stroke-width="4"/>';
+ }
+ if(e.keeper&&t>=e.saveAt&&t<e.releaseAt){
+  const keeper=position(e.players.find(r=>r[0]==='d'&&r[1]===e.keeper),t);
+  s+='<circle cx="'+keeper[0]+'" cy="'+keeper[1]+'" r="19" fill="none" stroke="#1264c0" stroke-width="3"/>';
  }
  if(t>=e.releaseAt)s+='<circle cx="'+e.spot[0]+'" cy="'+e.spot[1]+'" r="21" fill="none" stroke="#a94009" stroke-width="3"/>';
  return s+discs+mark(a,14,color.a,e.number)+mark(e.players.find(r=>r[0]==='p'),6,color.p,'');
