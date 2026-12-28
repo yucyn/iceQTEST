@@ -111,6 +111,9 @@ function lesson(n,r=0){
    next.onclick=()=>lesson(4,(r+1)%3);demo(false);
   });choices.append(b);
  });
+ let quick=$('#freezeIntro');
+ if(!quick){quick=document.createElement('a');quick.id='freezeIntro';quick.textContent='跟教練停格判讀 · 說出理由';quick.style.cssText='display:block;color:#00645f;padding:10px 0';$('#step').before(quick)}
+ quick.href='./#freeze-B'+(n+1);
  choices.hidden=locked;
  if(locked)$('#prompt').textContent='先看兩秒，停格後猜下一步。';
  demo(false,locked);

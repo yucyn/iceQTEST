@@ -59,6 +59,8 @@ export function lessonCard(el,item,expanded=false){
   const node=document.createElement(tag);node.textContent=t;parent.append(node);return node;
  };
  el.style.cssText='display:block;line-height:1.65;background:#edf6f1;color:#153f40;padding:12px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere;text-align:left;font-size:15px';
+ const quick=create('a','▶ 停格判讀');quick.href='./#freeze-'+code;
+ quick.style.cssText='display:block;color:#00645f;font-weight:700;padding:6px 0';
  create('strong',bands[level]+' · 第 '+order+' 步　'+cue+'。');
  const box=create('details','');box.open=expanded;
  const title=create('summary','換個情況試試看',box);title.style.cssText='cursor:pointer;padding:7px 0;font-weight:bold';

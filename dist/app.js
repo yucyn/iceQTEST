@@ -62,6 +62,8 @@ $('nextScenario').onclick=nextScenario;$('nextPractice').onclick=()=>{nextScenar
 function renderLesson(){
  let card=$('selfStudy');if(!card){card=document.createElement('div');card.id='selfStudy';document.querySelector('.playback').after(card)}
  lessonCard(card,byCode.get(LESSON.number));
+ const freeze=card.querySelector('a');
+ if(freeze)freeze.onclick=e=>{e.preventDefault();window.dispatchEvent(new CustomEvent('ice-freeze',{detail:{code:LESSON.number,uid:LESSON.id+'/'+LESSON.caseId}}))};
  document.dispatchEvent(new CustomEvent('coursechange',{detail:LESSON}));
  const course=COURSES.find(c=>c.id===LESSON.id);$('courseTotal').textContent=COURSES.length+' LESSONS';
  const index=scenarios.findIndex(x=>x.scenario.lesson===LESSON);$('scenarioLabel').textContent=`情境 ${String(index+1).padStart(2,'0')} / ${scenarios.length} · ${course.cases.find(c=>c.id===LESSON.caseId).label}`;
@@ -113,7 +115,7 @@ function setupHome(){
    $('abilityReport').open=true;
   }else document.querySelector('#today>div>strong').textContent='AI 教練自主帶課';
   if(screen==='courses'&&hash==='courses')$('courseDirectory').open=true;
-  const direct=COURSES.find(c=>hash==='study-'+c.number);
+  const direct=COURSES.find(c=>hash==='study-'+c.number||hash==='freeze-'+c.number);
   if(direct){selectLesson(direct.id,direct.cases[0].id);$('courseDirectory').open=false;document.querySelector('.role-switch').scrollIntoView({block:'center'})}
   else if(screen==='ask')coach.scrollIntoView({block:'center'});
   else if(!hash.startsWith('drills'))window.scrollTo(0,0);
