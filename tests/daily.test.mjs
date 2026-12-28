@@ -130,3 +130,13 @@ import {yearStats,applyYear} from '../dist/weekly.js';
  assert.equal(w.schedule[5],0);assert.equal(w.schedule[4],3);
  console.log('PASS annual rollover, promotion, recurring weakness and scheduling');
 }
+
+import {spokenChoice} from '../dist/daily.js';
+{
+ const labels=['1 · 左上','2 · 右下','3 · 中側'];
+ for(const answer of ['2','二號','我選第二個','右下方','我選擇二號'])assert.equal(spokenChoice(answer,labels),1);
+ for(const answer of ['一號還是二號','為什麼選二號','不知道','四號'])assert.equal(spokenChoice(answer,labels),-1);
+ assert.equal(spokenChoice('第三個',['傳球','射門']),-1);
+ assert.equal(spokenChoice('射門',['傳球','射門']),1);
+ console.log('PASS voice choices and ambiguous replies');
+}
