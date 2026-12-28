@@ -92,7 +92,7 @@ export function mountCoach(state,pause){
   const {label,scene,hint}=snapshot(state);
   const explain=text=>trial?trial.replay():map.show(text,question);
   map.clear();line(label,question);ask.value='';
-  if(local.checked){line('本機教材',trial?.hint||hint);explain(hint);return}
+  if(local.checked){const {lookup,cite}=await import('./evidence.js');const ref=lookup(question,scene);const value=ref.answer||trial?.hint||hint;const row=line('本機教材',value);cite(row,ref.sources,'本機教材與已收錄資料，未即時連線。');if(!ref.unknown)explain(value);return}
   const reply=line('AI 教練','正在看這一球…');
   const request=new AbortController();active=request;send.disabled=true;
   const timer=setTimeout(()=>request.abort(),23000);
@@ -100,14 +100,16 @@ export function mountCoach(state,pause){
    const response=await log.requestCoach({method:'POST',credentials:'omit',signal:request.signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:trial?(trial.scene+'｜'+scene).slice(0,850):scene,question,previous})});
    if(!response.ok)throw Error();
-   const {answer,followups}=await response.json();
+   const {answer,followups,sources,basis,unknown}=await response.json();
    if(!answer)throw Error();
    if(active!==request)return;
-   reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);explain(answer);
+   reply.lastChild.textContent=answer;
+   import('./evidence.js').then(({cite})=>cite(reply,sources,basis));
+   if(unknown)recommend.clear();else{recommend.follow(answer,followups,question);if(!sources?.some(r=>r.label.startsWith('NHL')))explain(answer)}
    previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
   }catch{
    if(active!==request)return;
-   recommend.clear();reply.firstChild.textContent='本機教材（AI 暫時無法使用）';reply.lastChild.textContent=trial?.hint||hint;explain(hint);previous='';
+   recommend.clear();reply.firstChild.textContent='本機教材（AI 暫時無法使用）';reply.lastChild.textContent='暫時無法查證這一題。可先查看本課的走位提示。';previous='';
   }finally{
    clearTimeout(timer);
    if(active===request){active=null;send.disabled=false;log.scrollTop=log.scrollHeight}

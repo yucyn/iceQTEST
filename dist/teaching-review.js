@@ -1,6 +1,7 @@
 import {route,bands,lessonCard} from './curriculum.js';
 import {COURSES} from './lesson.js';
 const root=document.getElementById('teachingReview');
+const link=document.createElement('a');link.href='knowledge.html';link.textContent='查看官方教材、逐課依據與 NHL 賽事資料';root.append(link);
 const labels=['籃球與冰球','三角形進攻','防守補位','攻守轉換','走位測驗'];
 function add(parent,tag,text){
  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;

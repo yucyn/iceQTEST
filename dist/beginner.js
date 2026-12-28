@@ -156,7 +156,7 @@ coachForm.onsubmit=async event=>{
   locked?'':wrong?p.error:p.intro].join('｜');
  coachMap.clear();line(label,question);
  if($('#localOnly').checked||!coachEndpoint){
-  line($('#localOnly').checked?'本機教材':'本機教材（AI 尚未連線）',fallback);explain(fallback);
+  const {lookup,cite}=await import('./evidence.js');const ref=lookup(question,scene);const value=ref.answer||fallback;const row=line('本機教材',value);cite(row,ref.sources,'本機教材，未即時連線。');if(!ref.unknown)explain(value);
   ask.value='';previous='';log.scrollTop=log.scrollHeight;return;
  }
  const reply=line('AI 教練','正在看這一球…');
@@ -167,16 +167,18 @@ coachForm.onsubmit=async event=>{
   if(id!==conversation)return;
   if(response.status===429)throw new Error('limit');
   if(!response.ok)throw new Error();
-  const {answer,followups}=await response.json();
+  const {answer,followups,sources,basis,unknown}=await response.json();
   if(id!==conversation)return;
   if(!answer)throw new Error();
   reply.firstChild.textContent='AI 教練 · Cloudflare';
-  reply.lastChild.textContent=answer;recommend.follow(answer,followups,question);explain(answer);
+  reply.lastChild.textContent=answer;
+   import('./evidence.js').then(({cite})=>cite(reply,sources,basis));
+   if(unknown)recommend.clear();else{recommend.follow(answer,followups,question);if(!sources?.some(r=>r.label.startsWith('NHL')))explain(answer)}
   previous=(label+' 問：'+question+' 答：'+answer).slice(0,700);
  }catch(e){
   if(id!==conversation)return;
   recommend.clear();reply.firstChild.textContent='本機教材提示（AI 暫時無法使用）';
-  reply.lastChild.textContent=fallback;explain(fallback);
+  reply.lastChild.textContent='暫時無法查證這一題，請查看本課說明。';
   previous='';
  }finally{
   if(id===conversation){$('#send').disabled=false;log.scrollTop=log.scrollHeight}

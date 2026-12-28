@@ -1,3 +1,4 @@
+import {cite,checks,scope,sources} from './evidence.js';
 // Stable lesson numbers are independent of learning order and saved scenario IDs.
 export const route=`0|B1|籃球類比容易忽略冰球需要接球角度|傳完先看隊友的桿面與防守者之間有沒有空隙|防守者跟著你切入，還要照原路跑嗎|拉開到能看見球的位置|沿原線擠到隊友旁|用三枚硬幣排出兩人一守，移動守方兩次，每次都指出一條不穿過他的回傳線
 0|B2|只看三角形外觀，沒檢查傳球線|從持球者往兩名隊友各畫一條線|一名防守者能同時擋住兩條線，誰先調整|遠端隊友橫移拉開角度|兩個接應者一起往球靠|紙上畫三角形，用筆當防守桿，改三種位置，每次都讓持球者至少有一條直傳線
@@ -99,4 +100,5 @@ export function lessonCard(el,item,expanded=false){
   }
  }
  reset();
+ const ref=checks[code];if(ref)cite(el,sources(ref.ids),scope[ref.level]+'。'+ref.note);
 }

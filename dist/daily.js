@@ -1,3 +1,4 @@
+import {lookup,cite,checks,scope,sources as officialSources} from './evidence.js';
 import {remember,restoreConcepts,situation,conceptName} from './recall.js';
 import {dueUnit,scheduleReview,recordDecision,variation,repair,reasons,prompts} from './decision-practice.js';
 import {byCode} from './curriculum.js';
@@ -312,16 +313,17 @@ export function mountDaily(pause,request,offline){
    lastTurn=reply.textContent.slice(-650);input.value='';
    reply.scrollIntoView({block:'nearest'});
   }
-  if(exam||offline()){show('本機提示 · '+local);return}
+  if(exam){show('本機提示 · '+local);return}
+  if(offline()){const ref=lookup(question,scene);show(ref.answer||'本機提示 · '+local);cite(reply,ref.sources,'本機教材與已收錄資料。');return}
   const current=controller=new AbortController();
   const timer=setTimeout(()=>current.abort(),18000);
   send.disabled=true;reply.textContent='教練正在看這一段…';
   try{
    const res=await request({method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:current.signal,body:JSON.stringify({scene:scene.slice(0,850),question,previous:lastTurn})});
    if(!res.ok)throw Error();
-   const {answer}=await res.json();if(!answer)throw Error();
-   if(current===controller)show(answer);
-  }catch{if(current===controller)show('暫時無法連線，本機提示 · '+local)}
+   const {answer,sources,basis}=await res.json();if(!answer)throw Error();
+   if(current===controller){show(answer);cite(reply,sources,basis)}
+  }catch{if(current===controller)show('暫時無法連線查證。可先重播這段動畫。')}
   finally{clearTimeout(timer);if(current===controller){controller=null;send.disabled=false}}
  };
 
@@ -452,8 +454,9 @@ export function mountDaily(pause,request,offline){
  dialog.onclose=()=>{stopWhy();closeChat(false);stop();seq++;status()};
  $('.dgClose').onclick=()=>dialog.close();
  function paint(){
-  let art='<rect x="5" y="5" width="990" height="590" rx="105" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M320 9V591M680 9V591" stroke="#abd5ee" stroke-width="9"/><path d="M500 7V593M80 254H48V346H80ZM920 254H952V346H920Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
+  let art='<rect x="40" y="50" width="920" height="500" rx="110" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M350 50V550M650 50V550" stroke="#abd5ee" stroke-width="9"/><path d="M500 50V550M110 277H90V323H110ZM890 277H910V323H890Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
   const dot=(p,label,color,r=31)=>{art+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="'+color+'" stroke="white" stroke-width="5"/><text x="'+p.x+'" y="'+(p.y+10)+'" fill="white" text-anchor="middle" font-size="30" font-weight="bold">'+label+'</text>'};
+  if(!bank[task.idx].focus){dot({x:130,y:300},'G','#607e89',18);dot({x:870,y:300},'G','#607e89',18)}
   const trace=(end,color)=>{
    const pts=[];for(let x=0;x<end;x+=.09){const p=point(l,id,x);pts.push(p.x+','+p.y)}
    const p=point(l,id,end);pts.push(p.x+','+p.y);
@@ -732,6 +735,7 @@ export function mountDaily(pause,request,offline){
   if(task.recall)$('.dgTop b').textContent=c.usedChoices?'選項練習 · 待口述或打字驗收':revisit?'換位置後再練':'跨日驗收通過';
   const box=$('.dgTransfer');box.hidden=false;box.style.display='block';
   box.replaceChildren();
+  const reference=checks[g.code];if(reference)cite(box,officialSources(reference.ids),scope[reference.level]+'。'+reference.note);
   const detail=document.createElement('details'),label=document.createElement('summary');
   label.textContent='自己練 · '+g.code;detail.append(label,g.practice+'。');box.append(detail);
   const self=document.createElement('button'),key='courtIQ.transfer.v1.'+g.code;

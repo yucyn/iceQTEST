@@ -139,5 +139,17 @@ export function integrate(base,practices){
   if(p.id==='009'){all.find(c=>c.id==='defensive-side').scenarios.push(s);continue}
   all.push({schemaVersion:1,id:'practice-'+p.id,number:String(all.length+1).padStart(2,'0'),title:p.title,category:p.category,focus:p.level+' · '+s.content.ticks[2],scenarios:[s]});
  }
+ // Keep paths clear of the net rectangles (90–110 and 890–910, y 277–323).
+ for(const course of all)for(const {content:l,id} of course.scenarios){
+  const p=l.roles;
+  if(course.number==='08'){
+   l.opponents.ODL=[[0,885,230],[4,860,270],[8,865,370],[10,880,390]];
+   if(id==='retrieve-attack')p.LW.points=[[0,920,445],[2,940,430],[4,940,380],[6,930,288],[8,925,248],[10,865,260]];
+  }
+  if(course.number==='09'&&id!=='punch-turn')p.C.points=p.C.points.map(([t,x,y])=>[t,Math.min(854,x),y]);
+  if(course.number==='10')p.LD.points=[[0,130,450],[2,100,415],[4,80,330],[6,78,240],[8,120,200],[10,140,200]];
+  if(['19','21'].includes(course.number))p.C.points=p.C.points.map(([t,x,y])=>[t,Math.max(x,158),y]);
+  if(course.number==='19')l.opponents.OC=[[0,260,420],[2,185,410],[4,125,396],[6,77,356],[8,70,262],[10,133,240]];
+ }
  return all;
 }
