@@ -1,4 +1,4 @@
-import {profile,skillsFor,names} from './ability.js';
+import {profile,skillsFor,names,radar} from './ability.js';
 
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const shift=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
@@ -79,13 +79,14 @@ export function weeklyUI({data,bank,save,request,offline,start}){
  data.weeks??={};
  const root=document.querySelector('#weekGuide'),find=s=>root.querySelector(s);
  let current,cal,busy=false;
+ const monthly=monthUI({data,bank,request,save,offline});
  const reports=reportUI({data,bank,request,save,offline});
  function refresh(){
   cal=calendar();
   if(!data.weeks[cal.key]){
    data.weeks[cal.key]=buildWeek(data,bank,cal,data.weeks[cal.prior]);save();
   }
-  current=data.weeks[cal.key];
+  current=data.weeks[cal.key];applyMonth(data,bank,cal,current,save);
   return current;
  }
  function assign(session,day){
@@ -112,7 +113,7 @@ export function weeklyUI({data,bank,save,request,offline,start}){
  function render(session){
   const w=refresh(),count=Object.keys(w.done).length;
   find('summary').textContent='每週計畫與每日任務　'+count+' / 7 天';
-  find('progress').value=count;reports();
+  find('progress').value=count;reports();monthly();
   find('.wkRange').textContent=cal.days[0]+' 至 '+cal.days[6];
   find('.wkFocus').textContent=overview(w);
   find('.wkReason').textContent=w.reason;
@@ -232,6 +233,115 @@ function reportUI({data,bank,save,request,offline}){
   for(const r of [...data.history,...data.exams])if(r.date)keys.add(calendar(new Date(r.date)).key);
   pick.replaceChildren(...[...keys].sort().reverse().map(k=>new Option(k+' 起的一週',k)));
   if(keys.has(selected)&&panel.open)pick.value=selected;
+  draw();
+ };
+}
+
+const monthOf=d=>dateKey(new Date(d)).slice(0,7);
+const offsetMonth=(key,n)=>{const d=new Date(key+'-01T12:00:00');d.setMonth(d.getMonth()+n);return monthOf(d)};
+const examText=tests=>tests.map((s,i)=>['入門','基礎','進階'][i]+(s.length?(s.reduce((a,b)=>a+b,0)/s.length).toFixed(1)+'分×'+s.length:'未測')).join(' · ');
+const completion=x=>x.days?Math.round(100*x.done/x.days)+'%（'+x.done+'/'+x.days+'）':'無任務紀錄';
+export function monthStats(data,bank,key,today=dateKey(new Date())){
+ const history=data.history.filter(r=>monthOf(r.date)===key);
+ const exams=data.exams.filter(r=>monthOf(r.date)===key);
+ const groups=new Map();
+ for(let d=new Date(key+'-01T12:00:00');monthOf(d)===key&&dateKey(d)<=today;d=shift(d,1)){
+  const k=calendar(d).key;
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push(dateKey(d));
+ }
+ const weeks=Array.from(groups,([k,list])=>{
+  const completed=data.weeks[k]?.done;
+  return {...reportStats({history,exams,weeks:data.weeks},bank,k),range:list[0].slice(5)+' ～ '+list.at(-1).slice(5),
+    days:completed?list.length:0,done:list.filter(day=>completed?.[day]).length};
+ });
+ const sum=f=>weeks.reduce((n,w)=>n+f(w),0);
+ const axes=names.map((name,i)=>{
+  const count=sum(w=>w.axes[i].count),hits=sum(w=>w.axes[i].hits);
+  return {name,i,count,hits,pct:count?Math.round(100*hits/count):null,low:sum(w=>Number(w.axes[i].count>=3&&w.axes[i].pct<70))};
+ });
+ return {key,weeks,axes,days:sum(w=>w.days),done:sum(w=>w.done),tests:[0,1,2].map(i=>weeks.flatMap(w=>w.tests[i]))};
+}
+export function monthPlan(stats){
+ const choices=stats.axes.filter(x=>x.count>=3).sort((a,b)=>b.low-a.low||a.pct-b.pct||b.count-a.count);
+ const first=choices[0]?.i??2,second=choices[1]?.i??(first===2?3:2);
+ return [first,second,first,second];
+}
+function applyMonth(data,bank,cal,w,save){
+ const key=cal.today.slice(0,7);
+ if(w.monthApplied===key)return;
+ const stats=monthStats(data,bank,offsetMonth(key,-1));
+ if(!stats.axes.some(x=>x.count)&&!stats.days)return;
+ const plan=monthPlan(stats);
+ cal.days.forEach((day,i)=>{
+  const d=Number(day.slice(-2));
+  if(day.startsWith(key)&&!w.done[day]&&day!==data.active?.day&&[1,4].includes((d-1)%7+1)){
+   w.schedule[i]=plan[Math.min(3,Math.floor((d-1)/7))];
+  }
+ });
+ w.monthApplied=key;delete w.advice;save();
+}
+function monthUI({data,bank,request,save,offline}){
+ const root=document.querySelector('#monthReport'),pick=root.querySelector('select'),body=root.querySelector('article');
+ let token=0,pending='';
+ function draw(){
+  if(!root.open)return;
+  const key=pick.value,now=monthOf(Date.now()),current=key===now;
+  const series=[-2,-1,0].map(n=>monthStats(data,bank,offsetMonth(key,n)));
+  const m=series[2],plan=monthPlan(m);
+  const repeat=m.axes.filter(x=>x.low>=2).map(x=>x.name+' '+x.low+' 週').join('、')||'尚未發現';
+  const trend=m.axes.map((x,i)=>x.name+'　'+series.map(s=>{const a=s.axes[i];return a.count?a.pct+'% ('+a.hits+'/'+a.count+')':'未測'}).join(' → '));
+  const timeline=series.map(s=>s.key+'　'+examText(s.tests)+'　任務 '+completion(s));
+  const phases=['停格預判','換位置觀察','重練錯題','複測驗收'];
+  const schedule=plan.map((i,j)=>['1–7 日','8–14 日','15–21 日','22 日至月底'][j]+'　'+names[i]+' · '+phases[j]);
+  const scene=['每月成果｜'+(current?'本月進行中，勿評完成率下降':'已結算'),'依月份先後，首次答對率（答對/總題數）',...trend,...timeline,'反覆弱項：'+repeat,'次月：'+schedule.join('、')].join('。');
+  body.replaceChildren();
+  function line(t,tag='div',parent=body){
+   const el=document.createElement(tag);el.textContent=t;el.style.margin='7px 0';parent.append(el);return el;
+  }
+  line('近三個月 · '+series[0].key+' → '+series[1].key+' → '+key+(current?'（進行中）':''),'h4');
+  const chart=line('');chart.innerHTML=radar(m.axes);
+  line('選定月份首次答對率 · 以下由舊到新（答對／題數）','small');
+  trend.forEach(t=>line(t));
+  line('測驗平均（滿分 5 分）× 次數與任務完成率','h4');
+  timeline.forEach(t=>line(t));
+  line('只計有週計畫且已到期的日期，含今天。跨月週按日期拆分。','small');
+  line('反覆弱項 · '+repeat,'h4');
+  line('同項每週至少 3 題、首次答對率低於 70%，月內出現兩週才列入。','small');
+  line('AI 教練月評','h4');
+  const out=line('');out.setAttribute('aria-live','polite');
+  line(offsetMonth(key,1)+' 個人訓練計畫'+(current?'（暫排）':''),'h4');
+  schedule.forEach(t=>line(t));
+  line('每月 1、4、8、11、15、18、22、25、29 日（若有）優先安排該項，其餘依週計畫。階段測驗與補強優先。','small');
+  line('每週明細 · 點開看雷達圖','h4');
+  for(const w of m.weeks){
+   const box=line('','details');line(w.range+'　'+completion(w),'summary',box);
+   line('','div',box).innerHTML=radar(w.axes);line(examText(w.tests),'div',box);
+  }
+  const enough=m.axes.some(x=>x.count>=3);
+  const fallback=enough?'先練'+names[plan[0]]+'，記下預判錯誤的位置，月底再做同類題，比較首次答對率。':'資料不足，先練傳球接應和無球走位。每項累積三題再評估。';
+  const cache=data.monthReviews?.[key];
+  if(cache?.scene===scene){out.textContent=cache.answer;return}
+  out.textContent=fallback;
+  if(!enough||offline())return;
+  if(pending===scene)return;
+  const id=++token;pending=scene;
+  out.textContent='正在整理月報…';
+  request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene,question:'分析三個月趨勢和下月練法'}),signal:AbortSignal.timeout(23000)})
+  .then(r=>r.json()).then(({answer})=>{
+   if(!answer)throw Error();
+   if(id!==token)return;
+   data.monthReviews??={};data.monthReviews[key]={scene,answer};save();
+   if(pick.value===key)draw();
+  }).catch(()=>{out.textContent=fallback}).finally(()=>{if(id===token)pending=''});
+ }
+ pick.onchange=draw;root.ontoggle=draw;
+ return ()=>{
+  const old=pick.value,now=monthOf(Date.now()),keys=new Set([now]);
+  for(const r of [...data.history,...data.exams])if(r.date)keys.add(monthOf(r.date));
+  for(const k of Object.keys(data.weeks))for(const day of calendar(new Date(k+'T12:00:00')).days)if(day.slice(0,7)<=now)keys.add(day.slice(0,7));
+  pick.replaceChildren(...[...keys].sort().reverse().map(k=>new Option(k,k)));
+  if(root.open&&keys.has(old))pick.value=old;
   draw();
  };
 }

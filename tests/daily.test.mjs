@@ -91,3 +91,17 @@ for(const day of Object.values(w.done))for(const r of day.results)r.ok=false;
 const poor=buildWeek(fresh,bank,after,w);
 assert.ok(poor.schedule.filter(v=>v===w.focus).length>good.schedule.filter(v=>v===w.focus).length);
 console.log('PASS cross-year week, seven tasks, no duplicate completion and adaptive next week');
+
+import {monthStats,monthPlan} from '../dist/weekly.js';
+{
+ const d={weeks:{},history:[],exams:[]};
+ for(const day of ['2026-12-21','2026-12-31','2027-01-01']){
+  const date=new Date(day+'T12:00:00').getTime(),k=calendar(new Date(date)).key;
+  d.weeks[k]??={done:{}};d.weeks[k].done[day]={};
+  for(let j=0;j<3;j++)d.history.push({idx:bank.findIndex(b=>b.l.number==="12"),date,ok:day.startsWith('2027')});
+ }
+ const dec=monthStats(d,bank,'2026-12','2027-01-03'),jan=monthStats(d,bank,'2027-01','2027-01-03');
+ assert.equal(dec.done,2);assert.equal(dec.days,11);assert.equal(jan.days,3);assert.equal(jan.done,1);
+ assert.equal(dec.axes[0].low,2);assert.equal(jan.axes[0].pct,100);assert.equal(monthPlan(dec)[0],0);
+ console.log('PASS monthly split and recurring focus');
+}

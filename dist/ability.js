@@ -23,7 +23,7 @@ export function profile(data,bank){
  return {axes,weak,info,summary,total:events.length};
 }
 const color='#006d69';
-function radar(axes){
+export function radar(axes){
  const pt=(i,r)=>[165+Math.sin(i*Math.PI*2/5)*r,133-Math.cos(i*Math.PI*2/5)*r];
  const poly=r=>axes.map((a,i)=>pt(i,r)).join(' ');
  let s=[25,50,75,100].map(r=>'<polygon points="'+poly(r)+'" fill="none" stroke="#c3d5da"/>').join('');
