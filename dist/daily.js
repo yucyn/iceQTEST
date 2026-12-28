@@ -453,7 +453,7 @@ export function mountDaily(pause,request,offline){
  };
  dialog.addEventListener('click',e=>{if(listening&&e.target.closest('button')&&e.target!==mic)cancelMic()},true);
  function stop(){cancelAnimationFrame(frame);playing=false;$('.dgPlay').textContent='播放'}
- dialog.onclose=()=>{freezeTurn++;if(run?.single&&location.hash.startsWith("#freeze-"))history.replaceState(null,"",location.pathname+location.search+"#courses");stopWhy();closeChat(false);stop();seq++;status()};
+ dialog.onclose=()=>{if(dialog.open)return;freezeTurn++;if(run?.single&&location.hash==='#freeze-'+run.code)history.replaceState(null,"",location.pathname+location.search+"#courses");stopWhy();closeChat(false);stop();seq++;status()};
  $('.dgClose').onclick=()=>dialog.close();
  function paint(){
   let art='<rect x="40" y="50" width="920" height="500" rx="110" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M350 50V550M650 50V550" stroke="#abd5ee" stroke-width="9"/><path d="M500 50V550M110 277H90V323H110ZM890 277H910V323H890Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
@@ -525,6 +525,7 @@ export function mountDaily(pause,request,offline){
   $('h2').textContent=describe(bank[task.idx])+' · '+role.name;
   if(task.check){interaction();return}
   if(testing(run)){seq++;hint.textContent='5 題答對 4 題通過。每題只計第一次作答，交卷後查看分析。'}
+  else if(run.single){seq++;hint.textContent='先看球往哪裡，再留意誰能接應。'}
   else coach('觀察提示，不能說出下一步或答案。程度'+run.level+'，主題'+topics[task.n]+'，角色'+role.name+'，本課判斷線索'+(bank[task.idx].guide?.cue||'')+'，觀察重點'+role.watch+'，第一階段'+l.phases[0].body);
   intro();
  }
@@ -899,7 +900,8 @@ export function mountDaily(pause,request,offline){
  function openSingle(code,uid){
   if(dialog.open)return;
   const chosen=singleRun(bank,code,uid);if(!chosen)return;
-  pause();run=chosen;dialog.showModal();$('.dgClose').textContent='關閉';start();
+  stopWhy();closeChat(false);stop();seq++;freezeTurn++;
+  pause();chosen.code=code;run=chosen;dialog.showModal();$('.dgClose').textContent='關閉';start();
  }
  const openHash=()=>{const m=location.hash.match(/^#freeze-(B[1-5]|\d\d)$/);if(m)openSingle(m[1])};
  window.addEventListener('hashchange',openHash);
@@ -908,6 +910,7 @@ export function mountDaily(pause,request,offline){
  launch.onclick=()=>begin();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open)status()});
  function begin(day){
+  stopWhy();closeChat(false);stop();seq++;freezeTurn++;
   pause();run=data.active||selectRun(day);
   data.active=run;save();status();dialog.showModal();$('.dgClose').textContent='稍後繼續';start();
  };
