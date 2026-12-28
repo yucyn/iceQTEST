@@ -610,7 +610,7 @@ export function mountDaily(pause,request,offline){
      c.follow=r.feedback;note.textContent=r.feedback;narrate(r.feedback);
      field.placeholder='補充剛才的理由';send.textContent='送出補充';save();return;
     }
-    c.feedback=r.feedback;c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
+    c.feedback=r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
     c.grade=r.grade;c.reason=r.focus==='timing'?1:r.focus==='space'?0:2;
     c.follow='';
     if(!c.explanation){c.failed=true;c.step='correction'}
@@ -630,7 +630,7 @@ export function mountDaily(pause,request,offline){
   const focus=c.focus;
   const cue=focus==='timing'?'看黑球何時換手或改變方向':focus==='space'?'看綠色隊友與橘色球員的間距':'看灰色對手和橘色球員之間的路線';
   $('.dgTop b').textContent=c.grade==='partial'?'再找一個線索':'回看原動畫';
-  text.textContent=c.feedback+' 本題線索：'+v.why+'。';
+  text.textContent=c.feedback+'。本題線索：'+v.why+'。';
   const box=$('.dgTransfer');box.hidden=false;box.style.display='block';box.replaceChildren();
   const caption=document.createElement('div'),svg=board.cloneNode(false),replay=document.createElement('button');
   caption.textContent='原課慢放 · '+cue+'。';replay.textContent='再看一次';box.append(caption,svg,replay);
@@ -709,7 +709,7 @@ export function mountDaily(pause,request,offline){
    c.usedChoices=true;
    pair(v.q+'？你剛才選「'+(c.action?v.yes:v.no)+'」。哪個理由符合現況？',v.why,v.other,ok=>{
     c.explanation=ok;if(!ok)c.failed=true;
-    if(!ok||!c.action){c.focus='pressure';c.grade='wrong';c.feedback='再比較兩個選項。';c.step='correction'}else c.step='result';
+    if(!ok||!c.action){c.focus='pressure';c.grade='wrong';c.feedback='再比較兩個選項';c.step='correction'}else c.step='result';
    });return;
   }
   if(c.step==='reviewCue'){
