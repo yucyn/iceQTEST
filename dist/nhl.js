@@ -240,7 +240,7 @@ export function mountNHL({request,offline,data,save}){
   const title=c.matchTitle||((c.year||2024)+' 史丹利盃決賽 · 第 '+c.game+' 戰');
   const opponent=c.matchTitle?'鴨隊':'美洲豹';
   put('.meta',title+' · '+c.time);
-  put('.linkage',c.savePlay?'撲救判讀 · 第一球之後，誰能先碰到球？':code+(match.weak?' 補強':' 實戰')+' · '+(c.code&&c.code!==code?'換情境 '+c.code+' · ':'')+(c.code?byCode.get(c.code).cue:bridge[code]));
+  put('.linkage',c.savePlay?'撲救判讀 · 第一球之後，誰能先碰到球？':code+(match.weak?' 補強':' 實戰')+' · '+(c.code&&c.code!==code?'換情境 '+c.code+' · ':'')+(c.code==='19'?'觀察快攻時守方如何封住中路':c.code?byCode.get(c.code).cue:bridge[code]));
   const edge=tracking(c),missing=edge&&!edge.players.some(r=>r[0]==='a');
   const svg=$('.standard svg'),scrub=$('.scrub');
   scrub.hidden=true;
@@ -324,7 +324,7 @@ export function mountNHL({request,offline,data,save}){
    put('.stats','全場數據 · '+(c.score?'油人對'+opponent+'，終場 '+c.score.join(' 比 ')+'，射正 '+c.sog.join(' 比 ')+'。':gameLine(games[c.game-1]))+' 時間為節內比賽時間，非影片進度。');
    $('.film').href=c.video;put('.film','看 NHL 官方'+c.film+' ↗');
    $('.report').href=c.report||gameLink(c.game);$('.article').href=c.article;
-   const fallback='本機複習 · '+g.cue+'。回看你寫的理由「'+reason+'」，有提到對手或隊友的位置嗎？';
+   const fallback='本機複習 · '+(clock?.action||g.cue)+'。回看你寫的理由「'+reason+'」，有提到對手或隊友的位置嗎？';
    put('.coach',offline()?fallback:'AI 教練正在看你的理由…');
    revealed=true;
    $('.again').onclick=()=>{el.scrollTop=0;if(movie)movie.review();else animate(true)};
@@ -333,7 +333,7 @@ export function mountNHL({request,offline,data,save}){
    const record={code,video:c.video,time:c.time,same,date:Date.now()};data.nhl=[...(data.nhl||[]),record].slice(-100);save();
    if(offline())return;
    const ac=ctrl=new AbortController(),timer=setTimeout(()=>ac.abort(),14500);
-   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(clock?'回看重點：'+clock.action+'。'+clock.caveat+'勿宣稱精準幀或意圖。':'')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照停格與出手，指出一個值得重看的動作。上、下是動畫方向，左右依進攻方向。不要把條件省略成絕對禁令，不要把推論當實際動作。';
+   const scene='走位理由｜課程'+(c.code||code)+'：'+(clock?.action||g.cue)+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(clock?'只評論本球可見的動作。'+clock.caveat+'勿宣稱精準幀或意圖。':'')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照停格與出手，指出一個值得重看的動作。上、下是動畫方向，左右依進攻方向。不要把條件省略成絕對禁令，不要把推論當實際動作。';
    try{
     const r=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:reason})});
     const result=await r.json();
