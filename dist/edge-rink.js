@@ -1,5 +1,9 @@
+import {timings} from './nhl-timings.js';
 import {edge} from './edge-data.js';
-export const tracking=c=>edge[c.edgeKey||c.id+'-'+c.event];
+export function tracking(c){
+ const source=edge[c.edgeKey||c.id+'-'+c.event],clock=timings[c.video];
+ return source&&clock?{...source,pause:clock.pause,releaseAt:clock.releaseAt}:source;
+}
 const unpack=p=>p==null?null:[Math.floor(p/512)/2,(p%512)/2];
 const gap=(p,q)=>p&&q?Math.hypot(p[0]-q[0],p[1]-q[1]):Infinity;
 export function position(row,t){

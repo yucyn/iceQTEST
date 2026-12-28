@@ -1,5 +1,5 @@
 import {pair} from './save-sync.js';
-import {timings} from './nhl-timings.js';
+import {timings,startTime} from './nhl-timings.js';
 import {runDrill} from './save-drills.js';
 import {prepareSave,detail,closeup,saveGuide} from './goalie.js';
 import {tracking,edgeArt,defense} from './edge-rink.js';
@@ -269,7 +269,7 @@ export function mountNHL({request,offline,data,save}){
    const start=performance.now(),end=reveal?4:1;
    function step(now){
     if(!el.open||version!==token)return;
-    const t=Math.min(end,(reveal?1:0)+(now-start)/(reveal?1500:2800));
+    const t=Math.min(end,(reveal?1:0)+Math.max(0,now-start)/(reveal?1500:2800));
     if(edge){
      const f=reveal?edge.pause+(edge.end-edge.pause)*(t-1)/3:edge.pause*t;
      scrub.value=Math.round(f);
@@ -298,10 +298,11 @@ export function mountNHL({request,offline,data,save}){
   }
   const clock=timings[c.video];
   if(clock&&edge){
+   put('.limits','本堂對照「'+clock.action+'」。'+clock.caveat+' '+$('.limits').textContent);
    movie=pair($('.standard'),null,edge,c.video,t=>{
     scrub.value=Math.round(t);paint(t,revealed);
    },()=>cancelAnimationFrame(frame),{
-    start:clock.goal-edge.end/10,duration:clock.duration,
+    start:startTime(clock),duration:clock.duration,clock,
     notes:['觀察 '+edge.number+' 號與防守者的距離。',c.a,c.why],
     begin(){if(!choice&&!revealed){$('.options').replaceChildren();put('.prompt','看球與防守者，停格後預判。')}},
     freeze
@@ -329,7 +330,7 @@ export function mountNHL({request,offline,data,save}){
    const record={code,video:c.video,time:c.time,same,date:Date.now()};data.nhl=[...(data.nhl||[]),record].slice(-100);save();
    if(offline())return;
    const ac=ctrl=new AbortController(),timer=setTimeout(()=>ac.abort(),14500);
-   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。請對照停格、出手與防守反應，指出一個值得慢放重看的動作，勿把不同選擇直接判錯。';
+   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(clock?'回看重點：'+clock.action+'。'+clock.caveat+'勿宣稱精準幀或意圖。':'')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。請對照停格、出手與防守反應，指出一個值得慢放重看的動作，勿把不同選擇直接判錯。';
    try{
     const r=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:reason})});
     const result=await r.json();

@@ -19,6 +19,10 @@ export function pair(root,i,e,url,show,stop,lesson){
  let media,iframe,raf,waiting,t=0,rate=.5,running=false,dead=false;
  function render(n){
   t=Math.min(limit,Math.max(0,n));show(t);
+  if(lesson&&limit===e.end){
+   const phase=t<=e.pause?'停格判讀':t<lesson.clock.releaseAt?'走位':t<lesson.clock.goalAt?'射門附近':'進球附近';
+   lesson.label.textContent=phase+' · 影片約 '+(start+t/10).toFixed(1)+' 秒';
+  }
   hint.textContent='教練提醒｜'+notes[lesson?(t<=e.pause?0:t<e.releaseAt?1:2):t<e.s?0:t<e.s+2?1:t<e.r?2:3];
  }
  function pause(){
@@ -35,7 +39,22 @@ export function pair(root,i,e,url,show,stop,lesson){
   const tick=now=>{
    if(!running||dead)return;
    if(!media||(!media.seeking&&media.readyState>=2))render(media?(media.currentTime-start)*10:from+(now-zero)*rate/100);
-   if(t>=limit){seek(limit);if(lesson&&limit===e.pause)lesson.freeze();return}
+   if(t>=limit){
+    seek(limit);
+    if(lesson&&limit===e.pause){
+     const ask=()=>{
+      if(dead||running||limit!==e.pause)return;
+      if(media&&Math.abs(media.currentTime-start-limit/10)>.12)msg.textContent='影片定位有落差，請以 EDGE 停格判讀。';
+      lesson.freeze();
+     };
+     if(media?.seeking){
+      const timer=setTimeout(()=>{media?.removeEventListener('seeked',done);ask()},2000);
+      const done=()=>{clearTimeout(timer);ask()};
+      media.addEventListener('seeked',done,{once:true});
+     }else ask();
+    }
+    return;
+   }
    raf=requestAnimationFrame(tick);
   };
   if(media){
@@ -71,7 +90,7 @@ export function pair(root,i,e,url,show,stop,lesson){
     media.addEventListener('play',()=>{if(!running&&!dead){media.pause();seek(t)}});
     media.addEventListener('pause',()=>{if(running&&media.paused)pause()});
     if(lesson){
-     msg.textContent='約略同步 · 依轉播計時及畫面估算，非官方對時';
+     msg.textContent='依轉播畫面估時 · 非官方逐幀對時';
      const ready=()=>{
       if(dead)return;
       clearTimeout(loadTimer);iframe.style.visibility='visible';controls.hidden=false;
@@ -95,12 +114,17 @@ export function pair(root,i,e,url,show,stop,lesson){
  if(lesson){
   controls.hidden=true;
   load.textContent='同步看 NHL 影片與動畫';
+  const label=lesson.label=document.createElement('small');
+  controls.prepend(label);
   const fine=document.createElement('details');
-  fine.innerHTML='<summary>微調影片時間</summary><div style="display:flex"><button class="light">早 0.2 秒</button><button class="light">晚 0.2 秒</button></div><small></small>';
+  fine.innerHTML='<summary>對時依據與微調</summary><div style="display:flex"><button class="light">早 0.1 秒</button><button class="light">晚 0.1 秒</button></div><small></small>';
   controls.append(fine);
+  const explain=document.createElement('small');
+  explain.textContent=lesson.clock.action+'。'+lesson.clock.caveat+' 以轉播動作及 EDGE 球路估時，保留原始取樣間隔。';
+  fine.querySelector('summary').after(explain);
   fine.hidden=true;lesson.fine=fine;fine.querySelectorAll('button').forEach((b,j)=>b.onclick=()=>{
-   start=Math.max(.1,Math.min(lesson.start+2,Math.max(lesson.start-2,start+(j ? .2 : -.2))));
-   seek(t);fine.querySelector('small').textContent='影片起點約 '+start.toFixed(1)+' 秒';
+   start=Math.max(.1,Math.min(lesson.start+2,Math.max(lesson.start-2,start+(j ? .1 : -.1))));
+   seek(t);fine.lastElementChild.textContent='影片起點約 '+start.toFixed(1)+' 秒';
   });
   dispose.restart=()=>{if(!media)return false;lesson.begin();seek(0);play();return true};
   dispose.review=()=>{
