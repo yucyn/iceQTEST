@@ -1,12 +1,11 @@
 // Optional user-facing grade checks. 2 real coach calls per selected lesson.
-// Explicit production smoke test. Calls the live coach once per selected course.
 // Run with Playwright available and NHL_LIVE=1. No persistent browser profile.
 import {chromium} from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
 if(process.env.NHL_LIVE!=='1')throw Error('Set NHL_LIVE=1 to opt into real NHL and coach requests');
 const file=os.tmpdir()+'/ice-review-'+Date.now()+'.jsonl';console.log(file);
-const {dedicated}=await import('../dist/nhl.js'),{timings,startTime}=await import('../dist/nhl-timings.js'),{tracking}=await import('../dist/edge-rink.js');
+const {dedicated}=await import('../dist/nhl.js');
 const b=await chromium.launch({channel:process.env.CHANNEL||undefined}),root='https://court-iq-ice.vercel.app/';
 const codes=process.argv.slice(2);
 const jobs=dedicated.filter(c=>!codes.length||codes.includes(c.code));if(!jobs.length)throw Error('Unknown course codes');

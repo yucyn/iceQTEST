@@ -19,3 +19,17 @@ for(const c of dedicated){
  }
 }
 console.log('PASS NHL feedback checks across 45 courses');
+
+const misconception={grade:'wrong',feedback:'再想一想'};
+const base={number:10,scene:'門前接應',choice:'側翼',why:'兩人錯開。'};
+for(const [reason,fix] of [
+ ['兩個接應都擠在一起讓對手封不到',/橫移/],
+ ['直接傳向對方桿面就不會失去球權',/角度/],
+ ['都追去角落就不怕漏人',/內側/]
+]){
+ const r=reviewReason({...base,reason},misconception);
+ assert.match(r.feedback,fix);
+ const praised={grade:'clear',feedback:'對，先看守方的位置。'};
+ assert.deepEqual(reviewReason({...base,reason:'不要'+reason},praised),praised);
+}
+assert.equal(reviewReason({...base,reason:'不要全部追球，門前才能有人'},misconception),misconception);

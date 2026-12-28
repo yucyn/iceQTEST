@@ -28,7 +28,8 @@ const main=COURSES.flatMap((course,n)=>course.cases.map(s=>({
 })));
 // Keep the original 17 indices intact for sessions saved before stable IDs.
 const legacy=main.filter(x=>x.n<8&&!(x.n===5&&x.l.caseId==='practice-009'));
-const bank=[...legacy,...main.filter(x=>!legacy.includes(x))];
+// New standalone drills remain in COURSES until a guided lesson is available.
+const bank=[...legacy,...main.filter(x=>!legacy.includes(x))].filter(x=>byCode.has(x.l.number));
 for(const [i,k] of [0,1,2,3,1,2,0].entries()){
  const play=JSON.parse(JSON.stringify(i>=4?globalThis.iceReadClips[i-4]:globalThis.iceIntroPlays[k]).replaceAll('紅隊','對方').replaceAll('藍隊','我方')),focus=['A','C','B','C'][k];
  const paths=play.paths.map(path=>[0,1,2,3].map(j=>[j*2,path[j*2]*1000/600,path[j*2+1]*600/340]));
