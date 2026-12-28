@@ -56,7 +56,7 @@ export function runDrill(el,i,{request,offline,data,save}){
    if(picks)picks.hidden=true;
    const start=performance.now();
    function step(now){
-    const t=Math.min(end,(now-start)/165);
+    const t=Math.max(0,Math.min(end,(now-start)/165));
     show(t);
     if(t<end)frame=requestAnimationFrame(step);else if(picks)picks.hidden=false;
    }
