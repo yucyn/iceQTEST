@@ -59,6 +59,10 @@ export default {
     const answer=result.response?.trim();
     return answer?Response.json({answer},{headers}):fail(503);
    }
+   if(scene.startsWith('課中提問｜')){
+    const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:230,temperature:.15,messages:[{role:'system',content:'你是台灣冰球初學教練。以繁體中文直接回答當前問題，最多80字。只用當下走位與教材，指出該看哪位球員及原因，不用座標，不捏造比賽。作答前只給觀察線索，不透露正解、選項或下一步落點。訂正時說明如何改善。'},{role:'user',content:JSON.stringify({scene,previous,question})}]});
+    const answer=result.response?.trim();return answer?Response.json({answer},{headers}):fail(503);
+   }
    if(scene.startsWith('自主帶課｜')){
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:220,temperature:.15,messages:[
      {role:'system',content:'你是台灣冰球初學教練。只根據給定教材，直接對學員說一句具體、親切的繁體中文提示，限55字。觀察提示階段只引導先看球與隊友，不能洩漏下一步。訂正時解釋空間或接應原因，不猜學員選點。課後給一個可操作練習，不杜撰統計或結果。不用座標或標題。'},

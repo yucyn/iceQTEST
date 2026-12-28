@@ -69,3 +69,22 @@
 .dgNext{width:100%}
 .dgChoices p{margin:3px 0;width:100%}
 @media(max-width:540px){#today button{flex:1}#dailyGuide .dgRow button{font-size:14px}}
+
+#dailyGuide .dgBody{padding:14px;line-height:1.45}
+#dailyGuide .dgTop b{font-size:16px;color:#10665d}
+#dailyGuide .dgMeter{margin:7px 0}
+#dailyGuide h2{font-size:17px;line-height:1.35}
+#dailyGuide .dgRow{margin:4px 0}
+#dailyGuide .dgRow button,#dailyGuide .dgClose{background:transparent;border:none;font-size:14px;min-height:38px;padding:6px 10px}
+#dailyGuide .dgPlay:disabled,#dailyGuide .dgPlay:disabled~.dgSlow{display:none}
+#dailyGuide .dgAsk{width:100%;margin:8px 0;color:#11675e;background:#fff}
+#dailyGuide .dgNext,#dailyGuide .dgSend{background:#08675f;color:white}
+#dailyGuide .dgExtra summary{padding:8px;color:#466568;cursor:pointer;font-size:14px}
+#dailyGuide .dgChat{background:#e6f3ef;padding:10px;border-radius:14px;margin-top:6px}
+#dailyGuide .dgReply{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6;margin:8px 0}
+#dailyGuide .dgQuick{font-size:14px}
+#dailyGuide .dgField{display:flex;gap:6px;margin:8px 0}
+#dailyGuide .dgInput{flex:1;min-width:0;border:1px solid #adcac3;border-radius:10px;font-size:16px;padding:10px}
+#dailyGuide.chatting :is(.dgRow,.dgNext,.dgChoices,.dgText,.dgExtra,.dgAsk,.dgLesson small){display:none}
+#dailyGuide[data-step=summary] .dgExtra summary{display:none}
+#dailyGuide .dgChoices button{min-height:48px}

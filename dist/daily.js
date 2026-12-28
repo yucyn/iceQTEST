@@ -172,7 +172,15 @@ export function mountDaily(pause,request,offline){
  <small>橘色是你　綠色是隊友　灰色是對手　黑點是球</small>
  <div class="dgRow"><button class="dgPlay">暫停</button><button class="dgAgain">重播這段</button><button class="dgSlow">慢放</button></div></div>
  <div class="dgText" aria-live="polite"></div><div class="dgChoices"></div>
- <div class="dgHint" aria-live="polite"></div><button class="dgNext"></button>
+ <button class="dgNext"></button>
+ <button class="dgAsk">不懂？問 AI 教練</button>
+ <form class="dgChat" hidden>
+ <div class="dgTop"><b class="dgContext"></b><button type="button" class="dgBack">回到練習</button></div>
+ <div class="dgReply" role="status"></div>
+ <button type="button" class="dgQuick"></button>
+ <div class="dgField"><input class="dgInput" required maxlength="300" aria-label="課中提問" placeholder="問問這一刻的走位…"><button class="dgSend">送出</button></div>
+ <small>線上問答會將問題、上一輪對話和走位摘要傳給 Cloudflare，請勿填寫個資。</small></form>
+ <details class="dgExtra"><summary>教練提示</summary><div class="dgHint" aria-live="polite"></div></details>
  <small class="dgSave"></small></div>`;
  const $=s=>dialog.querySelector(s),board=$('svg'),text=$('.dgText'),choices=$('.dgChoices'),next=$('.dgNext'),hint=$('.dgHint');
  let data={history:[]},run,task,l,role,id,t,frame,mode,rate,prev,playing,answers,wrong,retry,seq=0;
@@ -242,8 +250,66 @@ export function mountDaily(pause,request,offline){
  }
  picker.onchange=status;document.querySelector('#dailyLevel').onchange=status;
  status();
+
+ const chat=$('.dgChat'),input=$('.dgInput'),reply=$('.dgReply'),send=$('.dgSend');
+ let resume=false,controller,lastTurn='';
+ function stage(label){
+  $('.dgTop b').textContent=label;
+  $('.dgExtra').open=false;
+  $('.dgAsk').hidden=mode==='summary';
+  dialog.dataset.step=mode;
+ }
+ function closeChat(continuePlay){
+  controller?.abort();controller=null;
+  chat.hidden=true;dialog.classList.remove('chatting');board.inert=false;
+  if(continuePlay){
+   $('.dgAsk').focus({preventScroll:true});
+   if(resume)play();
+  }
+  resume=false;
+ }
+ $('.dgBack').onclick=()=>closeChat(true);
+ dialog.addEventListener('cancel',e=>{if(!chat.hidden){e.preventDefault();closeChat(true)}});
+ function area(p){return (p.x<340?'左':p.x>660?'右':'中')+(p.y<245?'上方':p.y>355?'下方':'側')}
+ $('.dgAsk').onclick=()=>{
+  resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;
+  $('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習';
+  $('.dgContext').textContent=role.name+' · '+t.toFixed(1)+' 秒'+(testing(run)?' · 測驗中只提供觀察提示':'');
+  $('.dgQuick').textContent=wrong?'為什麼這樣走比較好？':'現在要看誰？';
+  send.disabled=false;
+  input.focus({preventScroll:true});chat.scrollIntoView({block:'nearest'});
+ };
+ $('.dgQuick').onclick=()=>{input.value=$('.dgQuick').textContent;chat.requestSubmit()};
+ chat.onsubmit=async e=>{
+  e.preventDefault();
+  const question=input.value.trim();if(!question||send.disabled)return;
+  const exam=testing(run),review=mode==='demo'||mode==='feedback';
+  const context='橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
+  const local=exam?'先看黑色冰球，再找橘色球員和隊友之間的空間。先自己選，交卷後再訂正。':
+   /顏色|黑點|灰色|綠色/.test(question)?'橘色是你，綠色是隊友，灰色是對手，黑點是冰球。':
+   review?role.why+' '+(wrong?role.risk:role.job):context+' '+role.watch;
+  const scene='課中提問｜'+(review?'示範訂正':'作答前')+'，'+topics[task.n]+'，'+t.toFixed(1)+' 秒。'+context+
+   '場上位置：'+Object.keys(l.roles).map(k=>l.roles[k].name+'在'+area(point(l,k,t))).join('、')+'。'+
+   (review?role.job+' '+role.why+' '+role.risk+(wrong?' 學員第一次選錯。':''):'觀察重點：'+role.watch);
+  function show(answer){
+   reply.textContent=question+'\n'+answer;
+   lastTurn=reply.textContent.slice(-650);input.value='';
+   reply.scrollIntoView({block:'nearest'});
+  }
+  if(exam||offline()){show('本機提示 · '+local);return}
+  const current=controller=new AbortController();
+  const timer=setTimeout(()=>current.abort(),18000);
+  send.disabled=true;reply.textContent='教練正在看這一段…';
+  try{
+   const res=await request({method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:current.signal,body:JSON.stringify({scene:scene.slice(0,850),question,previous:lastTurn})});
+   if(!res.ok)throw Error();
+   const {answer}=await res.json();if(!answer)throw Error();
+   if(current===controller)show(answer);
+  }catch{if(current===controller)show('暫時無法連線，本機提示 · '+local)}
+  finally{clearTimeout(timer);if(current===controller){controller=null;send.disabled=false}}
+ };
  function stop(){cancelAnimationFrame(frame);playing=false;$('.dgPlay').textContent='播放'}
- dialog.onclose=()=>{stop();seq++;status()};
+ dialog.onclose=()=>{closeChat(false);stop();seq++;status()};
  $('.dgClose').onclick=()=>dialog.close();
  function paint(){
   let art='<rect x="5" y="5" width="990" height="590" rx="105" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M320 9V591M680 9V591" stroke="#abd5ee" stroke-width="9"/><path d="M500 7V593M80 254H48V346H80ZM920 254H952V346H920Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
@@ -298,7 +364,7 @@ export function mountDaily(pause,request,offline){
   }catch{if(token===seq)hint.textContent='AI 暫時無法連線，繼續使用本機教材。'}
  }
  function start(){
-  stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];
+  lastTurn='';input.value='';reply.textContent='';stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];
   rate=[.72,.9,1][run.rank];retry=!!task.miss;wrong=null;
   $('.dgSlow').textContent='慢放';$('.dgLesson').hidden=false;
   $('.dgMeta').textContent=run.level+' · '+(run.type||(task.focusSkill?'補強'+task.focusSkill:task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
@@ -310,11 +376,11 @@ export function mountDaily(pause,request,offline){
  }
  function intro(){
   if(retry){seq++;hint.textContent='重看一次，注意隊友和球之間的空間。'}
-  mode='intro';t=0;wrong=null;next.hidden=true;choices.replaceChildren();$('.dgPlay').disabled=false;
+  mode='intro';stage('① 看動畫 · 找橘色球員');t=0;wrong=null;next.hidden=true;choices.replaceChildren();$('.dgPlay').disabled=false;
   dialog.scrollTop=0;paint();play();
  }
  function ask(){
-  mode='ask';t=l.checkpoint;$('.dgPlay').disabled=true;next.hidden=true;
+  mode='ask';stage('② 換你回答');t=l.checkpoint;$('.dgPlay').disabled=true;next.hidden=true;
   const goal=point(l,id,l.predictionTime);
   const distract=[];
   for(const [x,y] of [[195,160],[500,450],[790,320],[275,425],[720,145],[500,175],[145,300],[810,450]]){
@@ -331,7 +397,7 @@ export function mountDaily(pause,request,offline){
   answers.forEach((p,i)=>{
    const b=document.createElement('button');b.textContent=quiz?quiz[i+1]:'123'[i]+' · '+(p.x<340?'左':p.x>660?'右':'中')+(p.y<245?'上':p.y>355?'下':'側');
    b.onclick=()=>{
-    if(mode!=='ask')return;
+    if(mode!=='ask'||!chat.hidden)return;
     const ok=p===goal;
     if(testing(run)){
      task.ok=ok;run.i++;mode='answered';
@@ -340,7 +406,7 @@ export function mountDaily(pause,request,offline){
     }
     if(!ok){task.miss=true;save()}
     wrong=ok?null:p;
-    choices.replaceChildren();mode='demo';$('.dgPlay').disabled=false;
+    choices.replaceChildren();mode='demo';stage(ok?'③ 答對了 · 看示範':'③ 看示範 · 找出差異');$('.dgPlay').disabled=false;
     text.textContent=(ok?'答對了！看橘色球員怎麼滑進綠圈。':quiz?'看示範怎麼配合，再試一次。':'紅叉是你選的位置，綠圈是示範位置。看橘色球員的路線。')+' '+role.job;
     if(!retry)coach((ok?'答對，補充配合要點':'答錯，解釋正確走位的原因')+'。'+topics[task.n]+'，'+role.name+'，任務'+role.job+'，教材'+role.why+'，常見風險'+role.risk);
     if(retry)hint.textContent=role.watch;
@@ -351,7 +417,7 @@ export function mountDaily(pause,request,offline){
   paint();
  }
  function feedback(){
-  mode='feedback';$('.dgPlay').disabled=true;
+  mode='feedback';stage(wrong?'③ 訂正後再試一次':'③ 完成這一題');$('.dgPlay').disabled=true;
   text.textContent=(wrong?'你的選點與示範不同。':'完成！')+role.why+(wrong?' '+role.risk:'');
   next.hidden=false;next.textContent=wrong?'重練這一題':run.i===run.tasks.length-1?'看今日分析':'下一段';
   next.onclick=()=>{
@@ -366,7 +432,7 @@ export function mountDaily(pause,request,offline){
   };
  }
  function finishAssessment(){
-  stop();mode='summary';$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
+  stop();mode='summary';stage('訓練回顧');$('.dgExtra').open=true;$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
   const exam=testing(run);
   const outcome=grade(run.tasks);
   if(exam)data.exams.push({...outcome,rank:run.rank,date:Date.now(),tasks:run.tasks,reviewed:outcome.score===5});
@@ -397,7 +463,7 @@ export function mountDaily(pause,request,offline){
  }
  function finish(){
   completeWeek(data,run,bank);
-  stop();mode='summary';$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
+  stop();mode='summary';stage('訓練回顧');$('.dgExtra').open=true;$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
   const rows=data.history.slice(-3),score=rows.filter(r=>r.ok).length;
   const missed=rows.filter(r=>!r.ok).map(r=>topics[r.n]+'的'+bank[r.idx].l.roles[r.id].name);
   const recent=data.history.slice(-12),weak=topics.map((topic,n)=>({topic,miss:recent.filter(r=>r.n===n&&!r.ok).length})).sort((a,b)=>b.miss-a.miss)[0];
@@ -424,7 +490,7 @@ export function mountDaily(pause,request,offline){
  }
  $('.dgPlay').onclick=()=>playing?stop():play();
  $('.dgSlow').onclick=()=>{rate=rate===.45?1:.45;$('.dgSlow').textContent=rate===.45?'正常速度':'慢放'};
- $('.dgAgain').onclick=()=>{if(wrong)retry=true;intro()};
+ $('.dgAgain').onclick=()=>{if(mode==='feedback'||mode==='demo'){mode='demo';stage('③ 重看示範');t=l.checkpoint;next.hidden=true;$('.dgPlay').disabled=false;paint();play();return}intro()};
  launch.onclick=()=>begin();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open)status()});
  function begin(day){
