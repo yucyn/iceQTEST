@@ -10,8 +10,12 @@ for(const item of route){
 }
 for(const b of bank.filter(x=>!x.focus)){
  const l=b.l;
+ let entered=false;
  for(let i=0;i<=l.duration*40;i++){
   const t=i/40;
+  if(puck(l,t).x>=650)entered=true;
+  if(!entered&&['16','17','18','21','22','24','26','27','30','31','32'].includes(l.number))
+   for(const role of Object.keys(l.roles))assert.ok(point(l,role,t).x<=650,b.uid+' early '+role+' '+t);
   for(const id of ['puck',...Object.keys(l.roles),...Object.keys(l.opponents)]){
    const {x,y}=id==='puck'?puck(l,t):point(l,id,t);
    assert.ok(!(((x>90&&x<110)||(x>890&&x<910))&&y>277&&y<323),b.uid+' '+id+' '+t);
@@ -27,3 +31,9 @@ for(const q of ['傳球後要移動嗎','如何護球','怎麼防守二打一','
 console.log('PASS source coverage, NHL totals, refusals and net clearance at 40 Hz');
 assert.equal(lookup('怎麼護球？','課中提問｜作答前').sources.length,1);
 assert.ok(lookup('二打一怎麼打？','預判未答').hint);
+
+for(const [q,key] of [['反手挑傳','sauce'],['冰鞋接偏球','skate'],['中區1-3-1','trap'],['後衛壓上','pinch']]){
+ assert.ok(lookup(q).sources.some(r=>r.url===facts[key][1]),q);
+}
+assert.equal(checks.B5.level,'P');
+assert.equal(checks['31'].level,'D');
