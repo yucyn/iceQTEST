@@ -60,8 +60,10 @@ export function lessonCard(el,item,expanded=false){
  };
  el.style.cssText='display:block;line-height:1.65;background:#edf6f1;color:#153f40;padding:12px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere;text-align:left;font-size:15px';
  const quick=create('a','▶ 停格判讀');quick.href='./#freeze-'+code;
- quick.style.cssText='display:block;color:#00645f;font-weight:700;padding:6px 0';
- create('strong',bands[level]+' · 第 '+order+' 步　'+cue+'。');
+ const game=create('a','NHL 專屬挑戰');game.href='./#nhl-'+code;
+ game.style.cssText='display:inline-block;color:#00645f;padding:10px 0;font-weight:700';
+ quick.style.cssText='display:inline-block;margin-right:18px;color:#00645f;font-weight:700;padding:6px 0';
+ create('br','');create('strong',bands[level]+' · 第 '+order+' 步　'+cue+'。');
  const box=create('details','');box.open=expanded;
  const title=create('summary','換個情況試試看',box);title.style.cssText='cursor:pointer;padding:7px 0;font-weight:bold';
  const buttons=create('div','',box),message=create('div','',box);

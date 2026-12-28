@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cases,choose,xy} from '../dist/nhl.js';
+import {dedicated,cases,choose,xy} from '../dist/nhl.js';
 import {route} from '../dist/curriculum.js';
 import {games} from '../dist/evidence.js';
 for(const {code} of route)assert.ok(choose([{code}])?.c.codes.includes(code),code);
@@ -10,4 +10,26 @@ for(const c of cases){
  }
 }
 assert.equal(choose([{code:'B5'},{code:'05',miss:true}]).code,'05');
-console.log('PASS NHL',route.length,cases.length);
+
+assert.equal(dedicated.length,45);
+assert.equal(new Set(dedicated.map(c=>c.id+'-'+c.event)).size,45);
+assert.equal(new Set(dedicated.map(c=>c.video)).size,45);
+for(const {code} of route){
+ const {c}=choose([{code}]);
+ assert.equal(c.code,code);
+ assert.ok(c.name&&c.time&&c.sog.every(Number.isInteger)&&c.at.every(Number.isInteger));
+ assert.ok(c.report.endsWith('GS03041'+c.game+'.HTM'));
+ const replay=choose([{code}],[{video:c.video,code,same:false,focus:'timing'}]);
+ assert.notEqual(replay.c.video,c.video);
+ assert.ok(replay.weak);
+}
+assert.equal(choose([{code:'01'},{code:'14'}],[],{'14':{due:1,grade:'wrong'}}).code,'14');
+
+for(const c of dedicated){
+ assert.match(c.video,/\d{10,}$/);
+ assert.ok(!JSON.stringify(c).includes('undefined'));
+ assert.equal(xy(c.A,3)[0],Math.round(300+250*c.x/89));
+ assert.equal(xy(c.A,3)[1],Math.round(150-2.8*c.y));
+ assert.ok(c.at.every((n,i)=>n<=c.score[i]));
+}
+console.log('PASS NHL dedicated, total, games',dedicated.length,cases.length,new Set(dedicated.map(c=>c.id)).size);

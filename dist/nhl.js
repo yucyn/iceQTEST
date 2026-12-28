@@ -1,3 +1,4 @@
+import {events} from './nhl-events.js';
 import {games,gameLine,gameLink} from './evidence.js';
 import {byCode} from './curriculum.js';
 const links=[
@@ -31,7 +32,7 @@ const links=[
  ]
 ];
 // Schematic keyframes: lead-in, freeze, decision, execution, outcome. Not tracking data.
-export const cases=[
+const originals=[
  {game:1,time:'第一節剩 5:36',film:'撲救集錦',theme:'單刀封角',codes:'06 14 16 17 36 37',
  ask:'Henrique 單刀逼近。你是守門員，預判他低射時怎麼移動？',a:'跟著球調整，伸護腿封低角',b:'先往另一側移動，放掉近側',
  result:'Bobrovsky 用左護腿擋下 Henrique 的單刀。這場他擋下 32 次射正。',why:'先看球離開桿面的方向。護腿封住下方後，射手原本看到的空隙就縮小了。',other:'太早往另一側移，可能讓持球者看見空隙。',
@@ -108,9 +109,58 @@ const bridge={
  "08": "從門後送出後，下一個威脅點在哪？",
  "09": "分清門前接射與外側持球的任務。"
 };
-export function choose(rows,history=[]){
- const choices=rows.flatMap(({code,miss})=>cases.filter(c=>c.codes.includes(code)).map(c=>({code,c,score:(miss?3:0)-history.slice(-4).filter(h=>h.video===c.video&&h.time===c.time).length*4})));
- return choices.sort((a,b)=>b.score-a.score)[0];
+// Only the scoring location is an event coordinate. Other positions are teaching diagrams.
+const families=['B1 B2 04 08 22 25 28 30 32 38','B3 06 10 11 14 36 39 40','B4 01 02 03 07 19 20 21 26 27 33 35','B5 05 12 13 15 16 17 23','09 18 24 29 31 34 37'].map(v=>v.split(' '));
+const names={wrist:'腕射',snap:'快射',slap:'大力擊射',backhand:'反手射門','tip-in':'桿面改向',deflected:'折射'};
+const labels={EDM:'油人',FLA:'美洲豹'};
+const side=y=>y<132?'上側':y>168?'下側':'中路';
+function makeCase(v){
+ const {code,ask,why,style,period,x,y}=v;
+ const X=Math.round(300+250*x/89),Y=Math.round(150-2.8*y);
+ const dir=Y>150?1:-1;
+ const rush=style==='rush',wide=style==='wing'||style==='high',tip=style==='tip',loose=style==='rebound',solo=style==='solo';
+ const wall=150+dir*98,deep=150-dir*74;
+ const start=rush?[257,150+dir*54]:[Math.max(404,X-(wide?26:69)),wide?wall:deep];
+ const freeze=rush?[353,150+dir*30]:[Math.max(408,X-43),Math.round((start[1]*2+Y)/3)];
+ const pre=[Math.round((freeze[0]+X)/2),Math.round((freeze[1]+Y)/2)];
+ const A=[...start,...freeze,...pre,X,Y,Math.min(X+10,536),Y];
+ const B=rush?[290,deep,363,deep,423,deep,470,deep,495,deep]:[416,wall,439,wall,458,wall,470,wall,479,wall];
+ const D=rush?[312,150,380,139,427,149,446,150-dir*38,455,150-dir*38]:[475,150,482,150,490,150-dir*22,493,150-dir*44,501,150-dir*45];
+ const P=solo?[...start,...freeze,...pre,X,Y,550,150]:loose?[465,deep,507,150-dir*16,Math.round((X+507)/2),Y,X,Y,550,150]:[...B.slice(0,4),Math.round((B[2]+X)/2),Math.round((B[3]+Y)/2),X,Y,550,150];
+ const alt=wide?[515,150]:[410,wall];
+ const a=wide?'在'+side(Y)+'外圍找射線':(X>=511?'靠向門前'+side(Y):'在'+side(Y)+'得分圈一帶出手');
+ const b=wide?'繼續靠向門前中央':'留在'+side(wall)+'外圍';
+ const time=(period<=3?'第 '+period+' 節':'延長第 '+(period-3)+' 節')+' '+v.time;
+ const result=labels[v.team]+' '+v.name+' 從'+side(Y)+(X>=511?'門前':X<463?'外圍':'得分圈附近')+'以'+names[v.type]+'得分。'+(v.assists.length?'助攻 · '+v.assists.join('、')+'。':'官方未列助攻。');
+ const prior=v.prior?'前一事件 · '+v.prior+'。':'';
+ return {...v,time,theme:style,film:'進球片段',who:'A',focus:'A',codes:[code],a,b,result,why,
+  ask:prior+ask+' 預判橘色 A 的最後出手點。',
+  other:wide?'再往門前移動，可能錯過當下的射線。':'留在外圍可以接應，但離球門更遠。',
+  alt,A,B,D,P,article:'https://www.nhl.com/scores/htmlreports/'+v.season+'/PL03'+String(v.id).slice(-4)+'.HTM',
+  report:'https://www.nhl.com/scores/htmlreports/'+v.season+'/GS03'+String(v.id).slice(-4)+'.HTM'};
+}
+export const dedicated=events.map(makeCase);
+export const cases=[...dedicated,...originals];
+export function choose(rows,history=[],checks={}){
+ const ranked=rows.map(({code,miss})=>{
+  const w=checks[code]||{},recent=history.filter(h=>h.code===code).slice(-3);
+  const last=recent.at(-1);
+  const score=(miss?6:0)+(w.due?3:0)+(w.grade==='wrong'?2:w.grade==='partial'?1:0)+
+   recent.filter(h=>!h.same||h.grade==='wrong'||h.grade==='partial').length*2-(history.at(-1)?.code===code?1:0);
+  return {code,score,seen:!!last,weak:!!(miss||w.due||last&&(last.grade==='wrong'||last.grade==='partial'||!last.same)),reason:w.reason,focus:last?.focus};
+ }).filter(r=>byCode.has(r.code)).sort((a,b)=>b.score-a.score);
+ const r=ranked[0];if(!r)return;
+ const primary=dedicated.find(c=>c.code===r.code);
+ if(!r.seen)return {...r,c:primary};
+ const family=families.find(f=>f.includes(r.code));
+ const pool=cases.filter(c=>c.codes.includes(r.code)||r.weak&&c.code&&family.includes(c.code));
+ const weight=c=>{
+  const idx=history.findLastIndex(h=>h.video===c.video);
+  const timing=r.focus==='timing'||r.reason===1;
+  const fits=timing?['rebound','rush','tip'].includes(c.theme):['side','pass','wing'].includes(c.theme);
+  return (idx<0?100:Math.min(60,history.length-idx)*4)+(fits&&r.weak?3:0)+(c===primary?2:c.codes.includes(r.code)?1:0);
+ };
+ return {...r,c:pool.sort((a,b)=>weight(b)-weight(a))[0]};
 }
 export function xy(track,t){
  const i=Math.min(3,Math.floor(t)),f=t-i;
@@ -131,6 +181,10 @@ function draw(svg,c,t,alt){
   const [x,y]=c[id]?xy(c[id],t):[533,150];
   const color=id==='P'?'#101926':id===c.focus?'#cb520e':('DEG'.includes(id)?'#606e86':'#007d78');
   s+='<g transform="translate('+x+','+y+')"><circle r="'+(id==='P'?7:16)+'" fill="'+color+'" stroke="white" stroke-width="2"/>'+(id==='P'?'':'<text y="6" fill="white" text-anchor="middle" font-size="17" font-weight="bold">'+id+'</text>')+'</g>';
+ }
+ if(c.code&&t>=3){
+  const [x,y]=xy(c.A,3);
+  s+='<circle cx="'+x+'" cy="'+y+'" r="22" stroke="#ac4213" stroke-width="4" fill="none" stroke-dasharray="5 4"/>';
  }
  svg.innerHTML=s;
 }
@@ -167,16 +221,16 @@ export function mountNHL({request,offline,data,save}){
  const close=()=>el.close();
  $('.close').onclick=$('.done').onclick=close;
  el.onclose=()=>{if(el.open)return;version++;ctrl?.abort();cancelAnimationFrame(frame);if(location.hash.startsWith('#nhl'))history.replaceState(null,'',location.pathname+location.search);};
- function open(rows){
+ function open(rows,direct=false){
   if(el.open)return;
-  const match=choose(rows,data.nhl);if(!match)return;
-  const {c,code}=match,g=byCode.get(code);
+  const match=direct?choose(rows):choose(rows,data.nhl,data.checks);if(!match)return;
+  const {c,code}=match,g=byCode.get(c.code||code);
   const token=++version;
   let choice;
   el.showModal();el.scrollTop=0;
-  put('.meta','2024 史丹利盃決賽 · 第 '+c.game+' 戰 · '+c.time);
-  put('.linkage',code+' 延伸判讀 · '+bridge[code]);
-  put('.legend','戰術示意，非追蹤座標。橘色是你，黑點是球，進攻往右。');
+  put('.meta',(c.year||2024)+' 史丹利盃決賽 · 第 '+c.game+' 戰 · '+c.time);
+  put('.linkage',code+(match.weak?' 補強':' 實戰')+' · '+(c.code&&c.code!==code?'換情境 '+c.code+' · ':'')+(c.code?byCode.get(c.code).cue:bridge[code]));
+  put('.legend',c.code?'橘色 A 往右進攻。出手點取自 NHL，其餘位置與路線為示意。':'戰術示意，非追蹤座標。橘色是你，黑點是球，進攻往右。');
   put('.privacy',offline()?'本機對照，不上傳理由。':'理由送至 Cloudflare 分析，請勿填寫個資。');
   $('.review').hidden=true;$('.restart').hidden=false;
   const animate=(reveal,finish)=>{
@@ -209,28 +263,29 @@ export function mountNHL({request,offline,data,save}){
    if(!reason||!choice||$('form').hidden)return;
    $('form').hidden=$('.restart').hidden=true;el.scrollTop=0;
    const same=choice===c.a;
-   put('.prompt',same?'預判和實戰一致，觀察出手時機。':'橘線是實戰走法，紅色虛線是你的選擇示意。');
-   put('.actual',c.result);
+   put('.prompt',c.code?(same?'你選對出手區域了。看橘線與最後出手點。':'紅線是你的選擇，橘線是往實際出手點的示意。'):same?'預判和實戰一致，觀察出手時機。':'橘線是實戰走法，紅色虛線是你的選擇示意。');
+   put('.actual',c.result+(c.at?' 此球後油人 '+c.at[0]+' 比 '+c.at[1]+' 美洲豹。':''));
    put('.explain','教練解說 · '+c.why+(same?'':c.other)+' 這是單次比賽案例，其他走法的結果無法確定。');
-   put('.stats','全場數據 · '+gameLine(games[c.game-1])+' 上方時間為比賽鐘，非影片進度。');
+   put('.stats','全場數據 · '+(c.score?'油人對美洲豹，終場 '+c.score.join(' 比 ')+'，射正 '+c.sog.join(' 比 ')+'。':gameLine(games[c.game-1]))+' 時間為節內比賽時間，非影片進度。');
    $('.film').href=c.video;put('.film','看 NHL 官方'+c.film+' ↗');
-   $('.report').href=gameLink(c.game);$('.article').href=c.article;
+   $('.report').href=c.report||gameLink(c.game);$('.article').href=c.article;
    const fallback='本機複習 · '+g.cue+'。回看你寫的理由「'+reason+'」，有提到對手或隊友的位置嗎？';
    put('.coach',offline()?fallback:'AI 教練正在看你的理由…');
    $('.again').onclick=()=>{el.scrollTop=0;animate(true)};
    animate(true,()=>{$('.review').hidden=false});
-   data.nhl=[...(data.nhl||[]),{code,video:c.video,time:c.time,same,date:Date.now()}].slice(-100);save();
+   const record={code,video:c.video,time:c.time,same,date:Date.now()};data.nhl=[...(data.nhl||[]),record].slice(-100);save();
    if(offline())return;
    const ac=ctrl=new AbortController(),timer=setTimeout(()=>ac.abort(),14500);
-   const scene='走位理由｜'+bridge[code]+' NHL 2024 決賽第'+c.game+'戰。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照實戰評論判讀，不要把不同選擇直接判錯。';
+   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+(c.year||2024)+' 決賽第'+c.game+'戰。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照實戰評論判讀，不要把不同選擇直接判錯。';
    try{
     const r=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:reason})});
     const result=await r.json();
+    if(r.ok&&result.grade){record.grade=result.grade;record.focus=result.focus;save()}
     if(token===version)put('.coach',r.ok&&result.feedback?'AI 教練 · '+result.feedback:fallback);
    }catch{if(token===version)put('.coach',fallback)}finally{clearTimeout(timer)}
   };
  }
- const direct=()=>{const m=location.hash.match(/^#nhl(?:-(B[1-5]|\d\d))?$/);if(m)open([{code:m[1]||'05'}])};
+ const direct=()=>{const m=location.hash.match(/^#nhl(?:-(B[1-5]|\d\d))?$/);if(m)open([{code:m[1]||'05'}],true)};
  window.addEventListener('hashchange',direct);queueMicrotask(direct);
  return open;
 }
