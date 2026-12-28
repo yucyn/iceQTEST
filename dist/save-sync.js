@@ -63,7 +63,7 @@ export function pair(root,i,e,url,show,stop){
    if(dead)return;
    const v=iframe.contentDocument?.querySelector('video');
    const player=iframe.contentWindow?.videojs?.getAllPlayers?.()[0];
-   if(v&&player?.mediainfo?.id&&!started){started=true;v.playsInline=true;player.muted(true);player.play()?.catch(()=>{msg.textContent='請輕觸影片啟動播放器。'})}
+   if(v&&player?.mediainfo?.id&&!started){started=true;v.playsInline=true;player.muted(true);player.play()?.catch(()=>{if(!media&&!dead)msg.textContent='請輕觸影片啟動播放器。'})}
    if(v&&v.readyState>=1&&Math.abs(v.duration-[42.77,44.58,19.55][i])<.35){
     clearInterval(waiting);player?.controls(false);media=v;seek(0);
     msg.textContent='影片與 EDGE 約略同步 · 按播放開始';
