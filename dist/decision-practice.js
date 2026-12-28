@@ -79,7 +79,7 @@ export function recordDecision(data,code,check,now=Date.now()){
  const old=data.checks[code];
  const due=!!(check.failed||check.missedMotion||!check.action||!check.explanation);
  data.checks[code]={due,when:now,reason:check.reason??old?.reason??2,attempts:(old?.attempts||0)+1,
-  variant:check.variant,action:check.action,explanation:check.explanation,verified:!due};
+  firstAttempt:check.firstAttempt,grade:check.grade,usedChoices:!!check.usedChoices,variant:check.variant,action:check.action,explanation:check.explanation,verified:!due&&!check.usedChoices&&check.grade==="clear"};
  const key='courtIQ.transfer.v1.'+code;
  try{
   const r=JSON.parse(localStorage.getItem(key))||{};

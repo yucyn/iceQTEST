@@ -274,6 +274,7 @@ export function mountDaily(pause,request,offline){
   controller?.abort();controller=null;
   chat.hidden=true;dialog.classList.remove('chatting');board.inert=false;
   if(continuePlay){
+   micLabel();
    $('.dgAsk').focus({preventScroll:true});
    if(resume)play();else if(mode==='ask'||mode==='transfer')narrate(questionCue());
   }
@@ -284,7 +285,7 @@ export function mountDaily(pause,request,offline){
  function area(p){return (p.x<340?'左':p.x>660?'右':'中')+(p.y<245?'上方':p.y>355?'下方':'側')}
  $('.dgAsk').onclick=()=>openChat(true);
  function openChat(focus){
-  silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;
+  silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;micLabel();
   $('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習';
   $('.dgContext').textContent=role.name+' · '+t.toFixed(1)+' 秒'+(testing(run)?' · 測驗中只提供觀察提示':'');
   $('.dgQuick').textContent=mode==='transfer'?'這個情境該注意什麼？':wrong?'為什麼這樣走比較好？':'現在要看誰？';
@@ -367,6 +368,7 @@ export function mountDaily(pause,request,offline){
   return '看橘色的'+role.name+'。'+(testing(run)?'觀察球和隊友，想想下一步。':role.tasks?.[k]||role.watch||l.phases[k]?.body||'留意冰球的位置。');
  }
  function questionCue(){
+  if(givingReason())return text.textContent;
   if(mode==='transfer')return text.textContent+'。'+Array.from(choices.children,b=>b.textContent).join('。');
   return text.textContent+'。'+Array.from(choices.children,(b,i)=>bank[task.idx].quiz?(i+1)+'號，'+b.textContent:b.textContent).join('。');
  }
@@ -386,7 +388,7 @@ export function mountDaily(pause,request,offline){
  const mic=$('.dgMic'),notice=$('.dgHeard');
  let listening=null,micTimer,wasPlaying=false;
  function micLabel(){
-  mic.textContent=listening?'停止聆聽':(mode==='ask'||mode==='transfer'&&choices.childElementCount>0)&&chat.hidden?'🎙 說答案或提問':'🎙 語音提問';
+  mic.textContent=listening?'停止聆聽':givingReason()?'🎙 說出理由':(mode==='ask'||mode==='transfer'&&choices.childElementCount>0)&&chat.hidden?'🎙 說答案或提問':'🎙 語音提問';
   mic.style.background=listening?'#a43c29':'#11675e';
   mic.setAttribute('aria-pressed',String(!!listening));
   $('.dgSpeak').hidden=mode==='summary';
@@ -404,6 +406,7 @@ export function mountDaily(pause,request,offline){
   if(!clean||spoken.length>300||(confidence>0&&confidence<.45)){
    cancelMic('沒聽清楚，請再說一次。',true);return;
   }
+  if(givingReason()){cancelMic();const f=$('.dgWhy');f.value=((task.check.follow?f.value+'，':'')+spoken).slice(0,300);notice.textContent='確認文字後，按「送出理由」。';return}
   if(answering){
    const index=spokenChoice(clean,Array.from(choices.children,b=>b.textContent));
    if(index>=0&&(!testing(run)||!(confidence>0&&confidence<.7))){
@@ -426,7 +429,7 @@ export function mountDaily(pause,request,offline){
   try{
    const rec=listening=new Recognition();
    rec.lang='zh-TW';rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
-   micLabel();notice.textContent=(mode==='ask'||mode==='transfer'&&choices.childElementCount>0)&&chat.hidden?'正在聽… 說「我選一號」或直接問教練。':'正在聽… 請說出你的問題。';
+   micLabel();notice.textContent=givingReason()?'正在聽你的走位理由…':(mode==='ask'||mode==='transfer'&&choices.childElementCount>0)&&chat.hidden?'正在聽… 說「我選一號」或直接問教練。':'正在聽… 請說出你的問題。';
    rec.onresult=e=>{
     if(rec!==listening)return;
     const result=e.results[e.resultIndex||0];
@@ -444,7 +447,7 @@ export function mountDaily(pause,request,offline){
  };
  dialog.addEventListener('click',e=>{if(listening&&e.target.closest('button')&&e.target!==mic)cancelMic()},true);
  function stop(){cancelAnimationFrame(frame);playing=false;$('.dgPlay').textContent='播放'}
- dialog.onclose=()=>{closeChat(false);stop();seq++;status()};
+ dialog.onclose=()=>{stopWhy();closeChat(false);stop();seq++;status()};
  $('.dgClose').onclick=()=>dialog.close();
  function paint(){
   let art='<rect x="5" y="5" width="990" height="590" rx="105" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M320 9V591M680 9V591" stroke="#abd5ee" stroke-width="9"/><path d="M500 7V593M80 254H48V346H80ZM920 254H952V346H920Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
@@ -567,7 +570,101 @@ export function mountDaily(pause,request,offline){
   };
  }
 
+
+ let whyController=null,clipFrame=0;
+ const givingReason=()=>mode==='transfer'&&task?.check?.step==='explain'&&chat.hidden&&!!$('.dgWhy');
+ function stopWhy(){
+  mic.disabled=$('.dgAsk').disabled=false;
+  whyController?.abort();whyController=null;
+  cancelAnimationFrame(clipFrame);
+ }
+ function explainInWords(c,v){
+  $('.dgTop b').textContent=c.second?'換情境驗收':'說說你的理由';
+  text.textContent=v.q+'？你選「'+(c.action?v.yes:v.no)+'」。'+(c.follow||'你看到了什麼？為什麼這樣走？');
+  const form=document.createElement('form');form.style.width='100%';
+  form.innerHTML='<textarea class="dgWhy" aria-label="我的走位理由" rows="2" maxlength="300" placeholder="我看到…所以我會…" style="font:16px system-ui;width:100%;padding:10px;border:1px solid #80aaa4;border-radius:10px"></textarea><button type="submit" style="width:100%">送出理由</button><small>語音轉成文字後可修改。送出時會將理由與題目傳給 Cloudflare，請勿填個資。</small><div role="status"></div>';
+  choices.append(form);
+  const field=$('.dgWhy'),send=form.querySelector('button'),note=form.querySelector('[role=status]');
+  next.hidden=false;next.textContent='改用選項練習';
+  const fallback=()=>{stopWhy();c.step='pickReason';save();interaction()};
+  next.onclick=fallback;
+  micLabel();narrate(text.textContent);
+  form.onsubmit=async e=>{
+   e.preventDefault();silence();cancelMic();
+   const value=field.value.trim();
+   if(!value){note.textContent='請先說出或寫下你的理由。';return}
+   if(offline()){fallback();return}
+   if(whyController)return;
+   const ctrl=whyController=new AbortController();
+   const timeout=setTimeout(()=>ctrl.abort(),20000);
+   note.textContent='教練正在看你的理由…';send.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
+   next.hidden=true;
+   const scene='走位理由｜'+topics[task.n]+'。情境：'+v.q+'。建議：'+v.yes+'。依據：'+v.why+'。學員選：'+(c.action?v.yes:v.no);
+   try{
+    const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:value,scene:scene.slice(0,850)})});
+    if(!res.ok)throw Error();
+    const r=await res.json();
+    if(whyController!==ctrl||!dialog.open)return;
+    if(!['clear','partial','wrong'].includes(r.grade)||!r.feedback)throw Error();
+    if(r.grade==='partial'&&!c.follow){
+     c.follow=r.feedback;note.textContent=r.feedback;narrate(r.feedback);
+     field.placeholder='補充剛才的理由';send.textContent='送出補充';save();return;
+    }
+    c.feedback=r.feedback;c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
+    c.grade=r.grade;c.reason=r.focus==='timing'?1:r.focus==='space'?0:2;
+    c.follow='';
+    if(!c.explanation){c.failed=true;c.step='correction'}
+    else c.step='result';
+    save();interaction();
+   }catch{
+    if(whyController===ctrl){note.textContent='暫時無法評估，請再試一次或改用選項。這次不計錯。';narrate(note.textContent)}
+   }finally{
+    clearTimeout(timeout);
+    if(whyController===ctrl){
+     whyController=null;send.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=false;next.hidden=false;
+    }
+   }
+  };
+ }
+ function replayReason(c,v){
+  const focus=c.focus;
+  const cue=focus==='timing'?'看黑球何時換手或改變方向':focus==='space'?'看綠色隊友與橘色球員的間距':'看灰色對手和橘色球員之間的路線';
+  $('.dgTop b').textContent=c.grade==='partial'?'再找一個線索':'回看原動畫';
+  text.textContent=c.feedback+' 本題線索：'+v.why+'。';
+  const box=$('.dgTransfer');box.hidden=false;box.style.display='block';box.replaceChildren();
+  const caption=document.createElement('div'),svg=board.cloneNode(false),replay=document.createElement('button');
+  caption.textContent='原課慢放 · '+cue+'。';replay.textContent='再看一次';box.append(caption,svg,replay);
+  function animate(){
+   cancelAnimationFrame(clipFrame);
+   const start=performance.now(),from=Math.max(0,l.checkpoint-1.5);
+   function frame(now){
+    if(!dialog.open||!svg.isConnected||mode!=='transfer')return;
+    t=Math.min(l.predictionTime,from+(now-start)*.00065);
+    paint();svg.innerHTML=board.innerHTML;
+    const marks=focus==='timing'?[puck(l,t)]:Object.keys(focus==='space'?l.roles:l.opponents).map(k=>point(l,k,t));
+    for(const p of marks){
+     const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     for(const [a,b] of Object.entries({cx:p.x,cy:p.y,r:40,fill:'none',stroke:'#a53972','stroke-width':6}))ring.setAttribute(a,b);
+     svg.append(ring);
+    }
+    if(t<l.predictionTime)clipFrame=requestAnimationFrame(frame);
+   }
+   clipFrame=requestAnimationFrame(frame);
+   narrate(c.feedback+'。回看原動畫，'+cue+'。這題要注意，'+v.why);
+  }
+  replay.onclick=animate;animate();
+  next.hidden=false;next.textContent=c.second?'看複習安排':'換個情境驗收';
+  next.onclick=()=>{
+   if(c.second)c.step='result';
+   else{
+    c.firstAttempt={variant:c.variant,action:c.action,grade:c.grade,focus:c.focus};
+    c.variant=!c.variant;c.second=true;c.action=null;c.explanation=null;c.feedback='';c.grade=null;c.step='action';
+   }
+   save();interaction();
+  };
+ }
  function interaction(){
+  stopWhy();silence();
   const g=bank[task.idx].guide,c=task.check;
   const v=variation(g,c.variant);
   mode='transfer';stage('④ 換個情況');stop();seq++;hint.textContent=g.practice;
@@ -606,10 +703,13 @@ export function mountDaily(pause,request,offline){
     c.action=ok;if(!ok)c.failed=true;c.step='explain';
    });return;
   }
-  if(c.step==='explain'){
+  if(c.step==='correction'){replayReason(c,v);return}
+  if(c.step==='explain'&&!offline()){explainInWords(c,v);return}
+  if(c.step==='explain'||c.step==='pickReason'){
+   c.usedChoices=true;
    pair(v.q+'？你剛才選「'+(c.action?v.yes:v.no)+'」。哪個理由符合現況？',v.why,v.other,ok=>{
     c.explanation=ok;if(!ok)c.failed=true;
-    c.step=c.failed&&c.reason==null?'reason':'result';
+    if(!ok||!c.action){c.focus='pressure';c.grade='wrong';c.feedback='再比較兩個選項。';c.step='correction'}else c.step='result';
    });return;
   }
   if(c.step==='reviewCue'){
@@ -623,8 +723,8 @@ export function mountDaily(pause,request,offline){
   if(!c.saved){
    recordDecision(data,g.code,c);c.saved=true;save();
   }
-  $('.dgTop b').textContent=revisit?'下次換情境複習':'走位與理由都答對';
-  text.textContent=(c.action?'選擇正確。':'建議選「'+v.yes+'」。')+(c.explanation?'判斷依據正確。':'再看一次條件。')+v.why+'。'+(revisit?'下次會換個條件再確認。':'');
+  $('.dgTop b').textContent=c.second&&c.explanation&&c.action?'換題答對 · 下次再複習':revisit?'下次換情境複習':'走位與理由都答對';
+  text.textContent=(c.feedback&&c.explanation?c.feedback+'。':'')+(c.action?'選擇正確。':'建議選「'+v.yes+'」。')+(c.explanation?'判斷依據正確。':'再看一次條件。')+v.why+'。'+(revisit?'下次會換個條件再確認。':'');
   const box=$('.dgTransfer');box.hidden=false;box.style.display='block';
   box.replaceChildren();
   const detail=document.createElement('details'),label=document.createElement('summary');
