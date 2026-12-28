@@ -25,3 +25,5 @@ for(const q of ['傳球後要移動嗎','如何護球','怎麼防守二打一','
  assert.equal(res.status,200,q);assert.ok((await res.json()).sources.length,q);
 }
 console.log('PASS source coverage, NHL totals, refusals and net clearance at 40 Hz');
+assert.equal(lookup('怎麼護球？','課中提問｜作答前').sources.length,1);
+assert.ok(lookup('二打一怎麼打？','預判未答').hint);

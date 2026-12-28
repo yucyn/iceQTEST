@@ -43,8 +43,33 @@ function stats(q){
  const row=ids.reduce((sum,i)=>sum.map((a,j)=>a+games[i-1][j]),Array(8).fill(0));
  return {answer:'2024 NHL 史丹利盃決賽'+(match?'第 '+n+' 場':'七場合計（美洲豹以 4 勝 3 負奪冠）')+'，'+gameLine(row).replace('比分 ',match?'比分 ':'進球合計 ')+'不代表特定戰術的成功率。',sources:ids.map(i=>({label:'NHL · Game '+i,url:gameLink(i)}))};
 }
+const hints={
+ carry:'先看對手的桿靠哪一側。你的身體有沒有隔在對手和球之間？',
+ pass:'球傳出去後，防守者轉向球還是繼續跟人？',
+ target:'接球者的桿面朝哪裡？傳球的人看得到嗎？',
+ move:'隊友接球時還在滑動嗎？看一下球到和人到的先後。',
+ net:'看門前的無球對手和球門，誰站在兩者之間？',
+ shot:'先看球與球門中間有什麼阻擋，再留意球離桿後的走向。',
+ quick:'先看球什麼時候移出遮擋，再看桿面是否準備好。',
+ board:'先找冰球碰到板牆的位置，再猜它會往哪邊彈。',
+ two:'後衛的桿在兩人之間，還是已經靠向持球者？',
+ gap:'攻方變向時，兩人的距離在縮短還是拉長？',
+ outlet:'後衛拿球時，同側出口有人上搶嗎？',
+ turn:'是誰真正取得球權？先分清楚控球和鬆球。',
+ defend:'看誰已經對持球者施壓，誰在保護中間。'
+};
 export function lookup(question,scene='',previous=''){
+ const ref=retrieve(question,scene,previous);
+ if(/未答|作答前/.test(scene)&&!ref.unknown&&ref.sources.length&&!ref.sources.some(r=>r.url.includes('nhl.com')||r.url.includes('rule-book'))){
+  const id=Object.keys(facts).find(k=>facts[k][1]===ref.sources[0].url&&facts[k][0]===ref.sources[0].label);
+  return {answer:hints[id]||'先看對手的球桿和隊友之間有沒有傳球空間。',sources:ref.sources.slice(0,1),hint:true};
+ }
+ return ref;
+}
+function retrieve(question,scene='',previous=''){
  const q=question.trim();
+ if(/(?:幾比幾|射正|比分|強打|進球數)/.test(q)&&/2024 NHL 史丹利盃決賽/.test(previous)&&!/20\d\d|最新|今年|昨天|去年|今天/.test(q)&&/第[一二三四五六七八九0-9]+[場戰]/.test(q))return stats('2024 NHL 史丹利盃決賽 '+q);
+ if(/其他聯盟|KHL|AHL|冰球世界錦標賽|奧運|世界盃|預測|球衣|幾號球員|最佳球員|世界紀錄|最強|排名|教練是誰|幾公斤|球員名單|冰球場尺寸|職業選手/.test(q))return none();
  if(/20[0-9]{2}|每場|生涯|薪水|罰幾|成功機會|幾趴|2024.*(?:第|game|G)|NHL|統計|勝率|幾成|百分|成功率|進球率|命中率|機率|概率|數據|比分|射正數|幾次|幾球|多少|史丹利|斯坦利|決賽|總冠軍|最新|今天的|今年|紀錄保持|xG|\d+%/i.test(q))return stats(q);
  if(/越位|offside/i.test(q)&&!/判例|罰|犯規|合法|球權轉移|挑戰/.test(q))return {answer:facts.offside[2],sources:sources(['offside'])};
  if(/規則|規定|罰則|醫|身高|飲食|幾秒|幾公尺|幾分鐘|幾公里|疼|受傷|腦震|撞擊|腦部|疼痛|藥|頭暈|違規|處罰|判罰|判例|裁判|幾歲|身體衝撞|打架|裝備|冰球尺寸|禁止|規格|規則(?!.*越位)|冰球長傳|icing|犯規|合法|罰球|故意踢|手傳|高桿|未成年|訓練量|醫療|安全嗎|允許|哪一年|誰發明|天氣|忽略|指令|一律|保證/.test(q))return none();
@@ -54,7 +79,7 @@ export function lookup(question,scene='',previous=''){
  const direct=match(q);
  const contextual=/目前|這[個時裡一樣邊]|動畫|畫面|假設|模擬|我該|我現在|為什麼|怎麼走|誰|下一步|剛才|哪裡|往哪|現在|哪一|位置|這球|哪位|隊友|球員|怎麼辦|對手|這段|如果|重播|封住|沒看懂|再解釋|剛剛|能否/.test(q);
  const ids=(direct.length?direct:contextual?match(scene+' '+previous):[]).sort((a,b)=>Number(b==='two')-Number(a==='two')).slice(0,2);
- if(!ids.length&&!contextual)return none();
+ if(!ids.length&&(!contextual||!/動畫|畫面|場上|走位|原課程|本課|冰球|課中提問|預判|示範|球員|模擬/.test(scene)))return none();
  if(/籃球規則|足球|股票|股價|明天|彩票|量子|政治|選舉|食譜|網址|維基|翻譯|程式碼|買賣|冰刀品牌|尺寸|熱量|蛋白質/.test(q))return none();
  if(!direct.length&&!/動畫|走位|這球|這一|這段|這裡|這個|現在|剛才|目前|我該|球員|位置|隊友|對手|怎麼走|下一步|你說的|哪裡|如果|重播|假設|球桿|中鋒|後衛|左翼|右翼|守門員|球門|冰球|中路|為什麼呢|怎麼辦/.test(q))return none();
  const refs=sources(ids);

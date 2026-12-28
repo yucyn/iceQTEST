@@ -21,11 +21,11 @@ export default {
    if(typeof question!=='string'||!question.trim()||question.length>300||typeof scene!=='string'||scene.length>850||typeof previous!=='string'||previous.length>700)return fail(400);
    const internal=/^(走位理由|十球趨勢|十球挑戰|年度成果|每季成果|每月成果|每週計畫|每週成果|能力分析|自主帶課)｜/.test(scene);
    const sim=/^(走位對照|攻守轉換|門前爭球)/.test(scene);
-   const blind=/未答|作答前/.test(scene);
+   
    const evidence=lookup(question,scene,previous);
    
    if(!internal&&!evidence.context&&(!sim||evidence.unknown||/NHL|決賽|越位|數據|成功率/i.test(question))){
-    if(blind&&!evidence.unknown&&!/NHL|決賽|越位/i.test(question))return Response.json({answer:'先看防守者的桿和隊友之間有沒有空間，作答後再看完整解說。',basis:'本題尚未作答，暫不透露示範選項。'},{headers});
+    if(evidence.hint)return Response.json({...evidence,basis:'作答前只提示觀察重點，示範答案會在作答後說明。'},{headers});
     return Response.json({...evidence,basis:evidence.unknown?'沒有可直接支持這項說法的館藏。':'連結支持教學原則或賽事紀錄。場上選擇需依防守反應調整。'},{headers});
    }
    const refs=evidence.sources||[];
