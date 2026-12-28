@@ -28,9 +28,32 @@ export function runDrill(el,i,{request,offline,data,save}){
   box.innerHTML=arr.map((s,k)=>button(s,k)).join('');
   box.onclick=e=>{if(e.target.dataset.pick!=null)fn(arr[e.target.dataset.pick])};
  };
- const frozen=start+drillArt(i,false)+'<small>教學停格 · 對照原片約 '+at+' 秒，未取得本球 EDGE 軌跡</small><p>'+cue+'</p>';
+ const frozen=start+drillArt(i,false)+'<small>走位與球路為動畫示意 · 停格 對照原片約 '+at+' 秒，未取得本球 EDGE 軌跡</small><p>'+cue+'</p>';
+ function play(reveal){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const svg=root.querySelector('svg'),[goal,near,far,shot]=svg.querySelectorAll('g');
+  const side=-Math.sign(x*y);
+  const move=(node,dx,dy,duration)=>node.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],{duration,easing:'ease-out'});
+  if(!reveal){
+   move(shot,[26,32,15][i],[57,38,21][i],1450);
+   move(goal,-side*14,0,1400);move(near,-side*24,20,1250);
+   move(far,side*16,25,1350);
+   const puck=document.createElementNS(svg.namespaceURI,'circle');
+   const sx=160-Math.sign(x)*y*6,sy=33+(89-Math.abs(x))*6;
+   puck.setAttribute('cx',sx-side*11);puck.setAttribute('cy',sy-5);puck.setAttribute('r',3);svg.append(puck);
+   move(puck,[26,32,134][i],[57,38,0][i],1450);
+  }else{
+   move(svg.querySelector(':scope > circle'), -Math.sign(x)*y*6-side*13,33+(89-Math.abs(x))*6-47,880);
+   move(goal,-side*12,0,880);
+  }
+ }
  function first(){
   draw(frozen+'<strong>你預判 Skinner 會用哪裡擋球？</strong><div class="picks"></div><small>先猜，再看原片。單看出手點無法確定答案。</small>');
+  play(false);
+  const picks=root.querySelector('.picks');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   picks.hidden=true;setTimeout(()=>picks.hidden=false,1460);
+  }
   choices(['手套','擋板','護腿'],v=>{prediction=v;second()});
  }
  function second(){
@@ -48,7 +71,7 @@ export function runDrill(el,i,{request,offline,data,save}){
   const video='https://www.nhl.com/video/'+slug;
   const fallback='本機教練｜'+tip+' '+why;
   draw(start+drillArt(i,true)+'<strong>'+(prediction===actual?'撲救預判相符':'你猜'+prediction+'，實際是'+actual)+'</strong><p>'+result+'</p><a target="_blank" rel="noopener noreferrer" href="'+video+'">看官方影片 · 約 '+at+' 秒 ↗</a><small>'+fact+'</small><p>教練判讀｜'+use+'</p><p>你的補位：'+def+'。'+(def===best?'符合練習目標。':'試試看：'+best+'。')+why+'</p><p class="advice" role="status"></p><small>'+limits+'</small><details><summary>查核比賽紀錄</summary><a class="light" target="_blank" rel="noopener noreferrer" href="https://api-web.nhle.com/v1/gamecenter/'+id+'/play-by-play">NHL 第 '+event+' 號事件 · '+kind+' ↗</a></details><button class="next">'+(i===2?'再練第一球':'下一球')+'</button><button class="retry light">重練這球</button>');
-  const advice=root.querySelector('.advice');
+  play(true);const advice=root.querySelector('.advice');
   advice.textContent=offline()?fallback:'AI 教練正在對照你的判讀…';
   root.querySelector('.next').onclick=()=>location.hash='nhl-stop'+((i+1)%3+1);
   root.querySelector('.retry').onclick=()=>{ac?.abort();first()};
