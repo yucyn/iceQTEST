@@ -381,6 +381,7 @@ function mountComparison(log,read,pause,main){
   body.hidden=false;choose(question);
  }
  function prepare(question){
+  if(/進攻區爭球|爭球回撥/.test(question)&&!/假設|模擬|如果|改走|改傳|換成|這球|這一球|對照|比較|練習|挑戰/.test(question))return null;
   if(read().blind)return null;
   const loft=question.match(/半高球|高球|低球|貼冰/)?.[0];
   if(model&&loft&&/改|換|試/.test(question)&&!/高低球/.test(question)){find('.loft').value=loft;find('.action').value='shot';manual=true;route(target,kind)}
