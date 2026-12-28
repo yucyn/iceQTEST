@@ -1,26 +1,38 @@
-import {clips} from './goalie.js';
+import {tracks} from './save-tracks.js';
 export const saves=[
- ['洛杉磯國王','2024-02-10',2023020816,416,'16:29','Fiala','反手',-85,5,'11.2','射手在門前近距離反手出桿，守方擠在門口。','留一人看射手的桿面，另一人守門前','兩人一起繞到射手背後','反手離門很近。守方從背後繞過去，可能來不及阻止第二次出桿。','手套能補上身體側面的空間，若接穩也能避免反彈。'],
- ['波士頓棕熊','2024-03-05',2023020981,397,'18:33','Marchand','腕射',81,-17,'9.3','油人少一人，射手在側面準備腕射，門前還有人。','近側伸桿封射線，另一人看門前','兩名守方都離開門前逼向側翼','少打一人時，兩人都追側翼會讓門前接應者無人看管。','橫移來不及用身體擋住時，持桿手的擋板能延伸覆蓋範圍。'],
- ['紐約遊騎兵','2023-10-26',2023020110,517,'19:08','Chytil','近門改向',-76,-9,'7.0','傳球橫過門前，接應者的桿面已在冰上。','遠側守住接應者內側，桿面封傳球線','遠側放掉接應者，滑去追傳球的人','橫傳能讓門將必須換邊。先守住接應者和球門之間，才有機會攔下改向。','橫移時伸展護腿能封住貼冰空間，仍要提防球從上方越過。']
+ ['油人對紅翼','00:42','Bouchard','快速射門','Lyon','手套','Holloway','00:44','2 號準備射門，55 號從後方跟進。','一人干擾射門，另一人回看 55 號','兩人都追 2 號，先放掉跟進者','55 號從後方切進門前，若只盯著首射球員，就可能漏掉第二波。','手套有機會接穩球，但碰到手套不代表球已停住。','detroit-red-wings-edmonton-oilers-game-recap-february-13'],
+ ['參議員對魔鬼','00:36','Tkachuk','腕射','Allen','擋板','Cozens','00:37','魔鬼少一人。7 號在側翼準備出手，24 號已到門前。','近側封射線，門前貼住 24 號的桿面','兩人都滑向側翼，留門將單獨守門前','24 號已在門前，反彈後守方很難再從側翼趕回來。','持桿手可用擋板擴大攔截範圍，球彈回門前時要立刻找球。','new-jersey-devils-ottawa-senators-game-recap-january-31-2026'],
+ ['黑鷹對火焰','18:50','Foligno','腕射','Wolf','右護腿','Mikheyev','18:52','門前連續搶球，17 號靠近門將，95 號在另一側。','一人看 17 號，另一人守住 95 號內側','所有人都往 17 號靠，讓出另一側','95 號就在另一邊，守方擠向持球人會留下近距離補射空間。','護腿可以封住冰面附近，但擋下來後還得留意門柱另一側。','chicago-blackhawks-calgary-flames-game-recap-december-21']
 ];
-const limits='只有官方射門事件點。未取得這一球的 EDGE 逐格軌跡，門將、守方和球路為教學示意。球高、反彈落點及實際防守分工未核實。';
+const videos=["https://www.nhl.com/video/det-edm-holloway-scores-goal-against-alex-lyon-6346841090112","https://www.nhl.com/video/njd-ott-cozens-scores-ppg-against-jake-allen-6388619190112","https://www.nhl.com/video/chi-cgy-mikheyev-scores-goal-against-dustin-wolf-6366328387112"];
+const limits='EDGE 約每秒 10 筆，點間以動畫補足。停格與撲救時刻為估算。護具依 NHL 賽報，沒有護具座標，球高、精確接觸點和球員意圖不明。補位是教學建議。';
+const colors={s:'#b34308',a:'#006957',b:'#006957',g:'#135cbe',d:'#556475'};
+export function rink(i,t){
+ const e=tracks[i],puck=e.rows.find(r=>r[0]==='p')[2];
+ const at=(pts,n)=>pts[Math.floor(n)].map((x,k)=>(x+(pts[Math.ceil(n)][k]-x)*(n%1))/12);
+ const [x,y]=at(puck,t);
+ let out='<rect width="200" height="85" fill="#eef8fa"/><path d="M189 0V85 M189 39.5h3v6h-3" fill="none" stroke="#d35d57" stroke-width=".45"/><path d="M189 36.5a6 6 0 0 0 0 12" fill="#b9ddfa"/><path d="M169 5.5a15 15 0 1 0 .01 0 M169 49.5a15 15 0 1 0 .01 0" fill="none" stroke="#f0c8c8" stroke-width=".35"/>';
+ const trail=(pts,n,c,w)=>{let a=[];for(let j=Math.max(0,Math.floor(t)-n);j<t;j++)a.push(at(pts,j).join(','));a.push(at(pts,t).join(','));return '<polyline points="'+a.join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" opacity=".66" fill="none"/>'};
+ for(const [k,n,pts] of e.rows){
+  if(k==='p')continue;
+  const [u,v]=at(pts,t),r=i===2?1.18:2;
+  out+=trail(pts,5,colors[k],.4)+'<g transform="translate('+u+' '+v+')"><circle r="'+r+'" fill="'+colors[k]+'" stroke="white" stroke-width=".2"/><text y="'+r*.34+'" text-anchor="middle" fill="white" font-size="'+r+'" font-weight="bold">'+n+'</text></g>';
+ }
+ return out+trail(puck,12,'#25282a',.48)+'<circle r=".68" fill="black" stroke="white" stroke-width=".18" cx="'+x+'" cy="'+y+'"/>';
+}
 export function drillArt(i,reveal){
- const [,,,,,,,x,y]=saves[i],sx=160-Math.sign(x)*y*6,sy=33+(89-Math.abs(x))*6;
- const dot=(x,y,c,l)=>'<g transform="translate('+x+' '+y+')"><circle r="12" fill="'+c+'"/><text text-anchor="middle" y="5" font-size="13" fill="white">'+l+'</text></g>';
- const side=Math.sign(sx-160);
- return '<svg viewBox="0 0 320 166" style="width:100%;display:block;background:#eff8fb;border-radius:12px" role="img" aria-label="球門朝上，橘點為出手位置，其他為示意"><path d="M142 33V14H178V33" fill="white" stroke="#c44437" stroke-width="3"/><path d="M124 33a36 36 0 0 0 72 0Z" fill="#bbdfef"/><path d="M0 33H320" stroke="#d89393"/>'+
- dot(160,44,'#19599b','門')+dot(160-side*31,73,'#506677','守')+dot(i===0?199:sx-side*34,i===0?100:i===1?73:91,'#506677','守')+
- (reveal?'<path d="M'+sx+' '+sy+' L'+(160+side*13)+' 47" stroke="#aa5316" stroke-width="3" stroke-dasharray="5 3"/><circle cx="'+(160+side*13)+'" cy="47" r="4"/>':'')+
- dot(sx,sy,'#bd470e','射')+'<text x="160" y="151" text-anchor="middle" font-size="13" fill="#16475a">'+(reveal?'虛線為可能球路 · 非追蹤':'橘色為出手點 · 藍灰為示意')+'</text></svg>';
+ const e=tracks[i];
+ return '<svg viewBox="'+['135 13 65 45','140 24 60 52','164 29 34 30'][i]+'" style="display:block;width:100%" role="img" aria-label="EDGE 球員與冰球位置">'+rink(i,reveal?e.end:e.p)+'</svg><small>EDGE · 橘色首射、綠色隊友、藍色門將、灰色守方</small>'+(reveal?'<input aria-label="逐格回看撲救" type="range" style="width:100%;height:30px" min="0" max="'+e.end+'" value="0"><small class="phase"></small><button class="slow light">慢動作重播</button>':'');
 }
 export function runDrill(el,i,{request,offline,data,save}){
- const [team,date,id,event,time,who,kind,x,y,at,cue,best,other,why,use]=saves[i];
- const [actual,slug,fact,tip]=clips[i];
- const title=date+' 對'+team+' · 第一節 '+time;
+ const [team,time,who,kind,keeper,gear,scorer,goalTime,cue,best,other,why,use,article]=saves[i];
+ const e=tracks[i],{id,event}=e,actual=gear.replace('右',''),video=videos[i],tip=use;
+ const title=team+' · 第三節 '+time+'–'+goalTime;
+ const fact='NHL 賽報確認球從'+keeper+'的'+gear+'彈出，'+scorer+' 補射得分。';
+ let frame;
  const root=el.querySelector('.drill');
  let prediction,def,ac;
- const draw=html=>{root.innerHTML=html;el.scrollTop=0};
+ const draw=html=>{cancelAnimationFrame(frame);root.innerHTML=html;el.scrollTop=0};
  const start='<small>門將挑戰 '+(i+1)+' / 3 · '+title+'</small>';
  const button=(s,k)=>'<button class="light" data-pick="'+k+'">'+s+'</button>';
  const choices=(arr,fn)=>{
@@ -28,32 +40,37 @@ export function runDrill(el,i,{request,offline,data,save}){
   box.innerHTML=arr.map((s,k)=>button(s,k)).join('');
   box.onclick=e=>{if(e.target.dataset.pick!=null)fn(arr[e.target.dataset.pick])};
  };
- const frozen=start+drillArt(i,false)+'<small>走位與球路為動畫示意 · 停格 對照原片約 '+at+' 秒，未取得本球 EDGE 軌跡</small><p>'+cue+'</p>';
+ const frozen=start+drillArt(i,false)+'<small>出手前停格 · 護具無獨立追蹤，僅憑位置無法確定答案。</small><p>'+cue+'</p>';
  function play(reveal){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const svg=root.querySelector('svg'),[goal,near,far,shot]=svg.querySelectorAll('g');
-  const side=-Math.sign(x*y);
-  const move=(node,dx,dy,duration)=>node.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],{duration,easing:'ease-out'});
-  if(!reveal){
-   move(shot,[26,32,15][i],[57,38,21][i],1450);
-   move(goal,-side*14,0,1400);move(near,-side*24,20,1250);
-   move(far,side*16,25,1350);
-   const puck=document.createElementNS(svg.namespaceURI,'circle');
-   const sx=160-Math.sign(x)*y*6,sy=33+(89-Math.abs(x))*6;
-   puck.setAttribute('cx',sx-side*11);puck.setAttribute('cy',sy-5);puck.setAttribute('r',3);svg.append(puck);
-   move(puck,[26,32,134][i],[57,38,0][i],1450);
-  }else{
-   move(svg.querySelector(':scope > circle'), -Math.sign(x)*y*6-side*13,33+(89-Math.abs(x))*6-47,880);
-   move(goal,-side*12,0,880);
+  cancelAnimationFrame(frame);
+  const svg=root.querySelector('svg'),slider=root.querySelector('input'),picks=root.querySelector('.picks'),end=reveal?e.end:e.p;
+  function show(t){
+   svg.innerHTML=rink(i,t);
+   if(slider){
+    slider.value=Math.round(t);
+    root.querySelector('.phase').textContent='第 '+(1+Math.round(t))+' / '+(e.end+1)+' 筆 · '+(t<e.p?'出手前':t<e.s?'射門':t<e.s+1?'撲救附近':t<e.r?'反彈':'補射')+'（分段估算）';
+   }
   }
+  function replay(){
+   cancelAnimationFrame(frame);
+   if(picks)picks.hidden=true;
+   const start=performance.now();
+   function step(now){
+    const t=Math.min(end,(now-start)/165);
+    show(t);
+    if(t<end)frame=requestAnimationFrame(step);else if(picks)picks.hidden=false;
+   }
+   step(start);
+  }
+  if(slider){
+   slider.oninput=()=>{cancelAnimationFrame(frame);show(Number(slider.value))};
+   root.querySelector('.slow').onclick=replay;
+  }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)show(end);else replay();
  }
  function first(){
-  draw(frozen+'<strong>你預判 Skinner 會用哪裡擋球？</strong><div class="picks"></div><small>先猜，再看原片。單看出手點無法確定答案。</small>');
+  draw(frozen+'<strong>你預判 '+keeper+' 會用哪裡擋球？</strong><div class="picks"></div>');
   play(false);
-  const picks=root.querySelector('.picks');
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   picks.hidden=true;setTimeout(()=>picks.hidden=false,1460);
-  }
   choices(['手套','擋板','護腿'],v=>{prediction=v;second()});
  }
  function second(){
@@ -67,10 +84,10 @@ export function runDrill(el,i,{request,offline,data,save}){
   });
  }
  async function review(reason){
-  const result=who+' 的'+kind+'被 Skinner 用'+actual+'擋下。';
-  const video='https://www.nhl.com/video/'+slug;
+  const result=who+' 的'+kind+'被 '+keeper+' 用'+gear+'擋下。';
+
   const fallback='本機教練｜'+tip+' '+why;
-  draw(start+drillArt(i,true)+'<strong>'+(prediction===actual?'撲救預判相符':'你猜'+prediction+'，實際是'+actual)+'</strong><p>'+result+'</p><a target="_blank" rel="noopener noreferrer" href="'+video+'">看官方影片 · 約 '+at+' 秒 ↗</a><small>'+fact+'</small><p>教練判讀｜'+use+'</p><p>你的補位：'+def+'。'+(def===best?'符合練習目標。':'試試看：'+best+'。')+why+'</p><p class="advice" role="status"></p><small>'+limits+'</small><details><summary>查核比賽紀錄</summary><a class="light" target="_blank" rel="noopener noreferrer" href="https://api-web.nhle.com/v1/gamecenter/'+id+'/play-by-play">NHL 第 '+event+' 號事件 · '+kind+' ↗</a></details><button class="next">'+(i===2?'再練第一球':'下一球')+'</button><button class="retry light">重練這球</button>');
+  draw(start+drillArt(i,true)+'<strong>'+(prediction===actual?'撲救預判相符':'你猜'+prediction+'，實際是'+actual)+'</strong><p>'+result+'</p><a target="_blank" rel="noopener noreferrer" href="'+video+'">看 NHL 官方影片 ↗</a><small>'+fact+'</small><p>教練判讀｜'+use+'</p><p>你的補位：'+def+'。'+(def===best?'符合練習目標。':'試試看：'+best+'。')+why+'</p><p class="advice" role="status"></p><small>'+limits+'</small><details><summary>查核比賽紀錄</summary><a class="light" target="_blank" rel="noopener noreferrer" href="'+e.url+'">Gamecenter · EDGE '+goalTime+' ↗</a><a class="light" target="_blank" rel="noopener noreferrer" href="https://www.nhl.com/news/'+article+'">NHL 賽報 · 護具依據 ↗</a><a class="light" target="_blank" rel="noopener noreferrer" href="https://api-web.nhle.com/v1/gamecenter/'+id+'/play-by-play">NHL 第 '+event+' 號事件 · '+kind+' ↗</a></details><button class="next">'+(i===2?'再練第一球':'下一球')+'</button><button class="retry light">重練這球</button>');
   play(true);const advice=root.querySelector('.advice');
   advice.textContent=offline()?fallback:'AI 教練正在對照你的判讀…';
   root.querySelector('.next').onclick=()=>location.hash='nhl-stop'+((i+1)%3+1);
@@ -87,5 +104,5 @@ export function runDrill(el,i,{request,offline,data,save}){
   }catch{advice.textContent=fallback}finally{clearTimeout(timer)}
  }
  first();
- return ()=>{ac?.abort()};
+ return ()=>{cancelAnimationFrame(frame);ac?.abort()};
 }
