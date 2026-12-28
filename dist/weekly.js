@@ -498,7 +498,7 @@ function yearUI({data,bank,save,offline,request}){
    const x=a.axes[i],goal=x.count>=5?Math.min(100,Math.max(70,x.pct+(j===3?10:5))):70;
    return '第 '+(j+1)+' 季　'+names[i]+' · '+['停格預判','換位練習','情境配合','重測主項'][j]+'，至少 10 題，首次答對率達 '+goal+'%';
   });
-  const scene=['年度成果｜'+year+(current?'進行中':'已結束')+'，階段 '+a.level+'，階段變動 '+a.changes.length+' 次',...trend,...summary,'長期弱點 '+weak,...plan].join('。');
+  const scene=['年度成果｜'+year+(current?'進行中':'已結束')+'，階段 '+a.level+'，階段變動 '+a.changes.length+' 次',...trend,...summary,'長期弱點 '+weak].join('。');
   body.replaceChildren();
   function line(t,tag='div',parent=body){
    const el=document.createElement(tag);el.textContent=t;el.style.margin='8px 0';parent.append(el);return el;
@@ -526,11 +526,12 @@ function yearUI({data,bank,save,offline,request}){
   plan.forEach(t=>line(t));
   line('每月 3、17 日依年度目標安排同程度或較基礎的課程。階段測驗和補強優先，其餘日期沿用季、月、週計畫。','small');
   const cache=data.yearReviews?.[year],enough=a.axes.some(x=>x.count>=5);
-  const fallback=enough?'明年先練'+names[a.plan[0]]+'，先預判再播放，第四季用同類題複測。':'先累積每項至少五題，建立比較基準。';
+  if(enough)line('明年第一季先練'+names[a.plan[0]]+'。'+['射門前停格，找出守門員沒封住的角度。','回防時停格，確認自己是否在對手和球門之間。','接球前停格，找出兩條不穿過對手的傳球路線。','傳球後停格，預判下一個接應空檔。','球權轉換時停格，判斷誰先回防、誰壓迫持球者。'][a.plan[0]]+'再播放動畫核對。');
+  const fallback=enough?'第四季用同類題複測。':'先累積每項至少五題，建立比較基準。';
   out.textContent=cache?.scene===scene?cache.answer:fallback;
   if(!enough||offline()||cache?.scene===scene||pending.has(scene))return;
   pending.add(scene);out.textContent='正在整理年報…';
-  request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene,question:'分析年度趨勢與明年練法'}),signal:AbortSignal.timeout(24000)})
+  request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene,question:'只分析本年度趨勢與長期弱點'}),signal:AbortSignal.timeout(24000)})
    .then(r=>r.json()).then(({answer})=>{
     if(!answer)throw Error();
     data.yearReviews??={};data.yearReviews[year]={scene,answer};save();
