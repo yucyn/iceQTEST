@@ -1,5 +1,9 @@
 // Approximate broadcast offsets in seconds, aligned to the first save and rebound.
 export const offsets=[10.6,9.8,8.75];
+// Rounded samples are useful during playback, but reserve the final tick for the actual stop.
+export function sampleIndex(t,end){
+ return t>=end?end:Math.min(end-1,Math.max(0,Math.round(t)));
+}
 export function pair(root,i,e,url,show,stop,lesson){
  const q=s=>root.querySelector(s),slider=q('input');
  let start=lesson?.start??offsets[i],limit=lesson?e.pause:e.end;
@@ -38,7 +42,11 @@ export function pair(root,i,e,url,show,stop,lesson){
   running=true;toggle.textContent='暫停';
   const tick=now=>{
    if(!running||dead)return;
-   if(!media||(!media.seeking&&media.readyState>=2))render(media?(media.currentTime-start)*10:from+(now-zero)*rate/100);
+   if(!media||(!media.seeking&&media.readyState>=2)){
+    const next=media?(media.currentTime-start)*10:from+(now-zero)*rate/100;
+    if(next>=limit)pause();
+    render(next);
+   }
    if(t>=limit){
     seek(limit);
     if(lesson&&limit===e.pause){
@@ -64,8 +72,8 @@ export function pair(root,i,e,url,show,stop,lesson){
   raf=requestAnimationFrame(tick);
  }
  slider.oninput=()=>seek(+slider.value);
- q('.prev').onclick=()=>seek(Math.round(t)-1);
- q('.nextTick').onclick=()=>seek(Math.round(t)+1);
+ q('.prev').onclick=()=>seek(sampleIndex(t,limit)-1);
+ q('.nextTick').onclick=()=>seek(sampleIndex(t,limit)+1);
  toggle.onclick=()=>running?pause():play();
  q('.speed').onclick=ev=>{
   const resume=running;pause();rate=rate===.5 ? .25 : rate===.25 ? 1 : .5;ev.currentTarget.textContent=rate+'×';if(resume)play();

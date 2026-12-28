@@ -1,4 +1,4 @@
-import {pair} from './save-sync.js';
+import {pair,sampleIndex} from './save-sync.js';
 import {timings,startTime} from './nhl-timings.js';
 import {runDrill} from './save-drills.js';
 import {prepareSave,detail,closeup,saveGuide} from './goalie.js';
@@ -134,10 +134,13 @@ function makeCase(v){
  const D=rush?[312,150,380,139,427,149,446,150-dir*38,455,150-dir*38]:[475,150,482,150,490,150-dir*22,493,150-dir*44,501,150-dir*45];
  const P=solo?[...start,...freeze,...pre,X,Y,550,150]:loose?[465,deep,507,150-dir*16,Math.round((X+507)/2),Y,X,Y,550,150]:[...B.slice(0,4),Math.round((B[2]+X)/2),Math.round((B[3]+Y)/2),X,Y,550,150];
  const alt=wide?[515,150]:[410,wall];
- const a=wide?'在'+side(Y)+'外圍找射線':(X>=511?'靠向門前'+side(Y):'在'+side(Y)+'得分圈一帶出手');
+ // Derive both the prompt and the review from the same event location.
+ const lowAngle=x>=75&&Math.abs(y)>15;
+ const zone=side(Y)+(lowAngle?'門側小角度':X>=511?'門前':X<463?'外圍':'得分圈附近');
+ const a=lowAngle?'在'+zone+'出手':X>=511?'靠向門前'+side(Y):'在'+zone+(X<463?'找射線':'出手');
  const b=wide?'繼續靠向門前中央':'留在'+side(wall)+'外圍';
  const time=(period<=3?'第 '+period+' 節':'延長第 '+(period-3)+' 節')+' '+v.time;
- const result=labels[v.team]+' '+v.name+' 從'+side(Y)+(X>=511?'門前':X<463?'外圍':'得分圈附近')+'以'+names[v.type]+'得分。'+(v.assists.length?'助攻 · '+v.assists.join('、')+'。':'官方未列助攻。');
+ const result=labels[v.team]+' '+v.name+' 從'+zone+'以'+names[v.type]+'得分。'+(v.assists.length?'助攻 · '+v.assists.join('、')+'。':'官方未列助攻。');
  const prior=v.prior?'前一事件 · '+v.prior+'。':'';
  return {...v,time,theme:style,film:'進球片段',who:'A',focus:'A',codes:[code],a,b,result,why,
   ask:prior+ask+' 預判橘色 A 的最後出手點。',
@@ -300,7 +303,7 @@ export function mountNHL({request,offline,data,save}){
   if(clock&&edge){
    put('.limits','本堂對照「'+clock.action+'」。'+clock.caveat+' '+$('.limits').textContent);
    movie=pair($('.standard'),null,edge,c.video,t=>{
-    scrub.value=Math.round(t);paint(t,revealed);
+    scrub.value=sampleIndex(t,revealed?edge.end:edge.pause);paint(t,revealed);
    },()=>cancelAnimationFrame(frame),{
     start:startTime(clock),duration:clock.duration,clock,
     notes:['觀察 '+edge.number+' 號與防守者的距離。',c.a,c.why],
@@ -330,7 +333,7 @@ export function mountNHL({request,offline,data,save}){
    const record={code,video:c.video,time:c.time,same,date:Date.now()};data.nhl=[...(data.nhl||[]),record].slice(-100);save();
    if(offline())return;
    const ac=ctrl=new AbortController(),timer=setTimeout(()=>ac.abort(),14500);
-   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(clock?'回看重點：'+clock.action+'。'+clock.caveat+'勿宣稱精準幀或意圖。':'')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。請對照停格、出手與防守反應，指出一個值得慢放重看的動作，勿把不同選擇直接判錯。';
+   const scene='走位理由｜課程'+(c.code||code)+'：'+g.cue+'。'+(match.weak?'請針對之前的弱點，提醒觀察'+(match.focus||['防守與空間','傳球時機','位置'][match.reason]||'空間')+'。':'')+' NHL '+title+'。情境：'+c.ask+'。建議：'+c.a+'。實際結果：'+c.result+'。'+(edge?edge.note+'。'+defense(edge):'沒有球員追蹤資料。')+(clock?'回看重點：'+clock.action+'。'+clock.caveat+'勿宣稱精準幀或意圖。':'')+(c.savePlay?saveGuide:'')+'不要推斷未核實的動作與意圖。依據：'+c.why+'。替代選擇：'+c.other+'學員選：'+choice+'。對照停格與出手，指出一個值得重看的動作。上、下是動畫方向，左右依進攻方向。不要把條件省略成絕對禁令，不要把推論當實際動作。';
    try{
     const r=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify({scene,question:reason})});
     const result=await r.json();

@@ -20,3 +20,15 @@ for(const c of dedicated){
  }
 }
 console.log('PASS 45 video windows, EDGE sample round trips and rendering');
+for(const c of dedicated){
+ const zone=c.result.split('從')[1].split('以')[0];
+ assert.ok(c.a.includes(zone)||zone.endsWith('門前')&&c.a.includes('門前'+zone.slice(0,2)),c.code);
+}
+const {sampleIndex}=await import('../dist/save-sync.js');
+for(const c of dedicated){
+ const e=tracking(c);
+ for(const stop of [e.pause,e.end]){
+  assert.equal(sampleIndex(stop-.001,stop),stop-1);
+  assert.equal(sampleIndex(stop,stop),stop);
+ }
+}
