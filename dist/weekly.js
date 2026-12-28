@@ -79,7 +79,7 @@ export function weeklyUI({certification,data,bank,save,request,offline,start}){
  data.weeks??={};
  const root=document.querySelector('#weekGuide'),find=s=>root.querySelector(s);
  let current,cal,busy=false;
- const quarterly=quarterUI({certification,data,bank,request,save,offline});
+ const quarterly=certification&&document.querySelector('#quarterReport')?quarterUI({certification,data,bank,request,save,offline}):()=>{};
  const monthly=monthUI({data,bank,request,save,offline});
  const reports=reportUI({data,bank,request,save,offline});
  function refresh(){
