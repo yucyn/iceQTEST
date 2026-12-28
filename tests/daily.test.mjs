@@ -116,3 +116,17 @@ import {quarterStats,quarterKey} from '../dist/weekly.js';
  assert.equal(stats.axes[0].count,3);assert.deepEqual(stats.tests[0],[4]);assert.equal(stats.plan[0],0);
  console.log('PASS quarterly boundaries, exams and next-quarter focus');
 }
+
+import {yearStats,applyYear} from '../dist/weekly.js';
+{
+ const idx=bank.findIndex(b=>b.l.number==='12');
+ const history=['2024-12-31','2025-01-03','2025-12-31','2026-01-01'].flatMap(day=>Array.from({length:5},(_,j)=>({idx,date:new Date(day+'T12:00:00').getTime(),ok:j<2})));
+ const data={history,weeks:{},exams:[{rank:0,passed:true,date:history[6].date,score:4,tasks:[]}]};
+ const y=yearStats(data,bank,2025);
+ assert.equal(y.axes[0].count,10);assert.equal(y.axes[0].low,2);assert.equal(y.changes.length,1);
+ assert.equal(yearStats(data,bank,2026).level,'基礎');
+ const cal=calendar(new Date('2026-01-03T12:00:00')),w={schedule:Array(7).fill(3),done:{}};
+ applyYear(data,bank,cal,w,()=>{});
+ assert.equal(w.schedule[5],0);assert.equal(w.schedule[4],3);
+ console.log('PASS annual rollover, promotion, recurring weakness and scheduling');
+}

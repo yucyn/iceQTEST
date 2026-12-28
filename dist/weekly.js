@@ -79,6 +79,7 @@ export function weeklyUI({certification,data,bank,save,request,offline,start}){
  data.weeks??={};
  const root=document.querySelector('#weekGuide'),find=s=>root.querySelector(s);
  let current,cal,busy=false;
+ const yearly=document.querySelector('#yearReport')?yearUI({data,bank,request,save,offline}):()=>{};
  const quarterly=certification&&document.querySelector('#quarterReport')?quarterUI({certification,data,bank,request,save,offline}):()=>{};
  const monthly=monthUI({data,bank,request,save,offline});
  const reports=reportUI({data,bank,request,save,offline});
@@ -87,7 +88,7 @@ export function weeklyUI({certification,data,bank,save,request,offline,start}){
   if(!data.weeks[cal.key]){
    data.weeks[cal.key]=buildWeek(data,bank,cal,data.weeks[cal.prior]);save();
   }
-  current=data.weeks[cal.key];applyMonth(data,bank,cal,current,save);applyQuarter(data,bank,cal,current,save);
+  current=data.weeks[cal.key];applyMonth(data,bank,cal,current,save);applyQuarter(data,bank,cal,current,save);applyYear(data,bank,cal,current,save);
   return current;
  }
  function assign(session,day){
@@ -114,7 +115,7 @@ export function weeklyUI({certification,data,bank,save,request,offline,start}){
  function render(session){
   const w=refresh(),count=Object.keys(w.done).length;
   find('summary').textContent='每週計畫與每日任務　'+count+' / 7 天';
-  find('progress').value=count;reports();monthly();quarterly();
+  find('progress').value=count;reports();monthly();quarterly();yearly();
   find('.wkRange').textContent=cal.days[0]+' 至 '+cal.days[6];
   find('.wkFocus').textContent=overview(w);
   find('.wkReason').textContent=w.reason;
@@ -133,7 +134,7 @@ export function weeklyUI({certification,data,bank,save,request,offline,start}){
    const row=document.createElement('div');
    row.style.cssText='padding:10px 8px;border-top:1px solid #d0e4e4;'+(today?'background:#dbf4e8;border-radius:8px;':'');
    const head=document.createElement('b');
-   head.textContent='週'+'一二三四五六日'[i]+'　'+day.slice(5)+'　'+names[w.schedule[i]]+(w.quarterDays?.[day]?' · 季目標':'')+(today?' · 今天':'');
+   head.textContent='週'+'一二三四五六日'[i]+'　'+day.slice(5)+'　'+names[w.schedule[i]]+(w.yearDays?.[day]?' · 年度目標':'')+(w.quarterDays?.[day]?' · 季目標':'')+(today?' · 今天':'');
    const detail=document.createElement('div');
    detail.textContent=done?'✓ 完成 · 首次答對 '+done.results.filter(x=>x.ok).length+'/'+done.results.length+' · '+done.title:
     active?'已完成 '+data.active.i+'/'+data.active.tasks.length+' 題':
@@ -440,6 +441,106 @@ function quarterUI({data,bank,save,offline,request,certification}){
  return ()=>{
   const old=pick.value,keys=new Set(Array.from(document.querySelector('#monthReport select').options,o=>quarterKey(o.value)));
   pick.replaceChildren(...[...keys].map(k=>new Option(quarterLabel(k),k)));
+  if(root.open&&keys.has(old))pick.value=old;
+  draw();
+ };
+}
+
+export function yearStats(data,bank,year){
+ const quarters=['01','04','07','10'].map(m=>quarterStats(data,bank,year+'-'+m));
+ const sum=f=>quarters.reduce((n,q)=>n+f(q),0);
+ const axes=names.map((name,i)=>{
+  const hits=sum(q=>q.axes[i].hits),count=sum(q=>q.axes[i].count);
+  const samples=quarters.map(q=>q.axes[i]).filter(a=>a.count>=5);
+  const low=samples.filter(a=>a.pct<70).length;
+  const delta=samples.length>=2?samples.at(-1).pct-samples[0].pct:null;
+  return {name,i,count,hits,pct:count?Math.round(100*hits/count):null,low,delta};
+ });
+ const order=axes.filter(a=>a.count>=5).sort((a,b)=>b.low-a.low||a.pct-b.pct||b.count-a.count);
+ const first=order[0]?.i??2,second=order[1]?.i??(first===2?3:2);
+ const plan=[first,second,order[2]?.i??[4,0,1].find(i=>i!==first&&i!==second),first];
+ const tests=[0,1,2].map(i=>quarters.flatMap(q=>q.tests[i]));
+ const passed=[false,false,false],changes=[],levels=['入門','基礎','進階','全階段通過'];
+ const level=()=>levels[passed.filter((x,i)=>passed.slice(0,i+1).every(Boolean)).length];
+ for(const e of [...data.exams].sort((a,b)=>a.date-b.date)){
+  const day=dateKey(new Date(e.date));
+  if(+day.slice(0,4)>year)break;
+  const from=level();passed[e.rank]=!!e.passed;
+  if(+day.slice(0,4)===year&&from!==level())changes.push(day.slice(5)+'　'+from+' → '+level()+'（'+e.score+'/5）');
+ }
+ return {quarters,axes,changes,level:level(),plan,tests,days:sum(q=>q.days),done:sum(q=>q.done)};
+}
+export function applyYear(data,bank,cal,w,save){
+ const year=Number(cal.today.slice(0,4));
+ if(w.yearApplied===year)return;
+ const targets=cal.days.filter(day=>day.startsWith(year+'-')&&['03','17'].includes(day.slice(-2)));
+ if(!targets.length)return;
+ const stats=yearStats(data,bank,year-1);
+ if(stats.days||stats.axes.some(a=>a.count)){
+  for(const day of targets){
+   if(w.done[day]||data.active?.day===day)continue;
+   w.schedule[cal.days.indexOf(day)]=stats.plan[Math.floor((Number(day.slice(5,7))-1)/3)];
+   (w.yearDays??={})[day]=true;delete w.advice;
+  }
+ }
+ w.yearApplied=year;save();
+}
+function yearUI({data,bank,save,offline,request}){
+ const root=document.querySelector('#yearReport'),pick=root.querySelector('select'),body=root.querySelector('article');
+ const pending=new Set();
+ function draw(){
+  if(!root.open)return;
+  const year=Number(pick.value),a=yearStats(data,bank,year),current=year===new Date().getFullYear();
+  const weak=a.axes.filter(x=>x.low>=2).map(x=>x.name+' '+x.low+' 季').join('、')||'尚未發現';
+  const trend=a.axes.map(x=>x.name+'　'+a.quarters.map(q=>q.axes[x.i].pct==null?'—':q.axes[x.i].pct+'%').join(' → ')+'　'+(x.delta==null?'資料不足':(x.delta>0?'+':'')+x.delta+' 個百分點'));
+  const summary=a.quarters.map((q,i)=>'第 '+(i+1)+' 季　'+(q.months[0].key>monthOf(Date.now())?'尚未開始':completion(q)+' · '+examText(q.tests)));
+  const plan=a.plan.map((i,j)=>{
+   const x=a.axes[i],goal=x.count>=5?Math.min(100,Math.max(70,x.pct+(j===3?10:5))):70;
+   return '第 '+(j+1)+' 季　'+names[i]+' · '+['停格預判','換位練習','情境配合','重測主項'][j]+'，至少 10 題，首次答對率達 '+goal+'%';
+  });
+  const scene=['年度成果｜'+year+(current?'進行中':'已結束')+'，階段 '+a.level+'，階段變動 '+a.changes.length+' 次',...trend,...summary,'長期弱點 '+weak,...plan].join('。');
+  body.replaceChildren();
+  function line(t,tag='div',parent=body){
+   const el=document.createElement(tag);el.textContent=t;el.style.margin='8px 0';parent.append(el);return el;
+  }
+  line(year+' 年'+(current?' · 截至今日':' · 全年回顧'),'h4');
+  line('訓練完成率 '+completion(a)+' · '+a.level).style.cssText='background:#d9f3e9;padding:12px;border-radius:10px;font-weight:bold';
+  line('只計有週計畫且已到期的日期。測驗顯示平均分（滿分 5 分）× 次數。','small');
+  line(examText(a.tests));
+  line('晉級紀錄','h4');
+  (a.changes.length?a.changes:['本年度尚無階段變動。']).forEach(t=>line(t));
+  line('全年能力雷達圖','h4');
+  line('').innerHTML=radar(a.axes);
+  line('第一季至第四季 · 首次答對率','h4');
+  trend.forEach(t=>line(t));
+  line('— 表示未測。變化比較最早與最近各滿 5 題的季度。點開各季可看雷達圖。','small');
+  a.quarters.forEach((q,i)=>{
+   const box=line('','details');line(summary[i],'summary',box);
+   if(q.months[0].key<=monthOf(Date.now()))line('','div',box).innerHTML=radar(q.axes);
+  });
+  line('長期弱點 · '+weak,'h4');
+  line('同項至少兩季各答滿 5 題，且首次答對率都低於 70%。','small');
+  line('AI 教練年評','h4');
+  const out=line('');out.setAttribute('aria-live','polite');
+  line((year+1)+' 年訓練目標'+(current?'（暫排）':''),'h4');
+  plan.forEach(t=>line(t));
+  line('每月 3、17 日依年度目標安排同程度或較基礎的課程。階段測驗和補強優先，其餘日期沿用季、月、週計畫。','small');
+  const cache=data.yearReviews?.[year],enough=a.axes.some(x=>x.count>=5);
+  const fallback=enough?'明年先練'+names[a.plan[0]]+'，先預判再播放，第四季用同類題複測。':'先累積每項至少五題，建立比較基準。';
+  out.textContent=cache?.scene===scene?cache.answer:fallback;
+  if(!enough||offline()||cache?.scene===scene||pending.has(scene))return;
+  pending.add(scene);out.textContent='正在整理年報…';
+  request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene,question:'分析年度趨勢與明年練法'}),signal:AbortSignal.timeout(24000)})
+   .then(r=>r.json()).then(({answer})=>{
+    if(!answer)throw Error();
+    data.yearReviews??={};data.yearReviews[year]={scene,answer};save();
+    if(+pick.value===year)draw();
+   }).catch(()=>{out.textContent=fallback}).finally(()=>pending.delete(scene));
+ }
+ root.ontoggle=draw;pick.onchange=draw;
+ return ()=>{
+  const old=pick.value,keys=new Set(Array.from(document.querySelector('#monthReport select').options,o=>o.value.slice(0,4)));
+  pick.replaceChildren(...[...keys].map(k=>new Option(k+' 年',k)));
   if(root.open&&keys.has(old))pick.value=old;
   draw();
  };
