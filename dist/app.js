@@ -69,4 +69,40 @@ $('futureToggle').onclick=()=>{if(state.mode==='predict'){toast('這次先保留
 const syncCoach=mountCoach(state,pause);
 renderLesson();makeTokens();experiences=mountExperiences({selectSource:(id,caseId)=>{if(!COURSES.some(c=>c.id===id&&c.cases.some(s=>s.id===caseId)))throw new Error('來源課程已不存在，無法載入此演練');selectLesson(id,caseId);},getMeta:()=>({lesson:LESSON,role:state.role,t:state.t,caseLabel:COURSES.find(c=>c.id===LESSON.id).cases.find(c=>c.id===LESSON.caseId).label}),getFrame:(time=state.t)=>({t:time,lessonId:LESSON.id,caseId:LESSON.caseId,direction:LESSON.direction,own:Object.fromEntries(ROLE_IDS.map(id=>[id,position(id,time)])),opponents:Object.fromEntries(Object.entries(LESSON.opponents).map(([id,points])=>[id,sample(points,time)])),puck:puck(time)})});$('roleNote').value=progress.notes.C||'';render();if(!storageWorks)$('saveStatus').textContent='此瀏覽器無法保存；請匯出紀錄備份';
 
+setupHome();
 mountPractice(COURSES,selectLesson,()=>{coursePage=0;categoryFilter='全部';courseQuery='';$('courseSearch').value='';renderLibrary()});
+
+function setupHome(){
+ const home=document.querySelector('#iceHome');
+ if(!home)return;
+ const start=home.querySelector('button'),coach=$('courseCoach');
+ function refreshStart(){
+  const resume=$('dailyLaunch').textContent.startsWith('繼續');
+  start.querySelector('strong').textContent=resume?'繼續今日訓練':'開始今日訓練';
+  start.querySelector('small').textContent=resume?$('dailyStatus').textContent:'AI 教練依進度安排課程與補強';
+ }
+ refreshStart();new MutationObserver(refreshStart).observe($('dailyLaunch'),{childList:true});
+ start.onclick=()=>{
+  if(!$('dailyLevel').disabled){
+   $('dailyLevel').value='自動';$('dailyPick').value='';$('dailyLevel').dispatchEvent(new Event('change'));
+  }
+  $('dailyLaunch').click();
+ };
+ function route(){
+  const hash=location.hash.slice(1),screen=!hash?'home':['ask','results'].includes(hash)?hash:'courses';
+  pause();
+  document.body.dataset.screen=screen;
+  document.querySelector('#iceBar strong').textContent=({ask:'詢問 AI 教練',results:'我的學習成果',courses:'自由選課'})[screen]||'';
+  if(screen==='ask'){coach.open=true;coach.querySelector('summary').tabIndex=-1}
+  else coach.querySelector('summary').removeAttribute('tabindex');
+  if(screen==='results'){
+   document.querySelector('#today>div>strong').textContent='學習進度';
+   $('abilityReport').open=true;
+  }else document.querySelector('#today>div>strong').textContent='AI 教練自主帶課';
+  if(screen==='courses'&&hash==='courses')$('courseDirectory').open=true;
+  if(screen==='ask')coach.scrollIntoView({block:'center'});
+  else if(!hash.startsWith('drills'))window.scrollTo(0,0);
+  window.dispatchEvent(new Event('resize'));
+ }
+ window.addEventListener('hashchange',route);route();
+}

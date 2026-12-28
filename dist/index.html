@@ -1,8 +1,46 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#112f35"><meta name="description" content="CourtIQ Ice 跑位學習室：同一個戰術，切換五個位置。用動畫、預判與解釋看懂無球分工。"><link rel="stylesheet" href="quick-questions.css"><script src="possession.js"></script><script src="support-sim.js"></script><script src="compare-rink.js"></script><script src="coach-map.js"></script><script src="quick-questions.js"></script><title>CourtIQ Ice｜跑位學習室</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mobile-tactics.css"><link rel="stylesheet" href="practice.css"></head>
-<body>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#112f35"><meta name="description" content="CourtIQ Ice 跑位學習室：同一個戰術，切換五個位置。用動畫、預判與解釋看懂無球分工。"><link rel="stylesheet" href="quick-questions.css"><script src="possession.js"></script><script src="support-sim.js"></script><script src="compare-rink.js"></script><script src="coach-map.js"></script><script src="quick-questions.js"></script><title>CourtIQ Ice｜跑位學習室</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mobile-tactics.css"><link rel="stylesheet" href="practice.css"><style>body[data-screen=home] main,body[data-screen=home] #iceBar,body:not([data-screen=home]) #iceHome,body:not([data-screen=courses]) .top-meta,
+body[data-screen=results] main>:not(#today),body[data-screen=results] #today>:is(label,button,#dailyPath),
+body[data-screen=courses] #today>details:not(#dailyPath),
+body[data-screen=ask] main>:not(.workspace,.role-switch),body[data-screen=ask] .workspace>:not(.board-panel){display:none!important}
+body[data-screen=ask] .workspace{display:block;max-width:760px;margin:auto}
+body[data-screen=ask] #courseCoach>summary{pointer-events:none}
+body[data-screen=results] main{max-width:700px;margin:auto}
+body[data-screen=results] #today>details{order:4}
+body[data-screen=results] #today>#abilityReport{order:1}
+body[data-screen=results] #today>#weekGuide{order:2}
+body[data-screen=results] #today>#weekReport{order:3}
+body[data-screen=results] #today>#quarterReport{order:5}
+body[data-screen=results] #today>#yearReport{order:6}
+body[data-screen=results] #today>details>summary{padding:12px 0;border-top:1px solid #ffffff36}
+body[data-screen=results] #today details small{color:inherit}
+#iceHome{width:min(92%,530px);margin:clamp(20px,5vh,56px) auto;color:#113f42}
+#iceHome h1{font:800 clamp(24px,5vw,32px)/1.4 system-ui;margin:0 0 18px}
+#iceHome a,#iceStart{display:flex;align-items:center;width:100%;gap:14px;padding:17px 20px;border-radius:18px;background:white;color:inherit;font:bold 18px system-ui;text-decoration:none;border:1px solid #d6e4dd;margin-bottom:12px;box-shadow:0 5px 15px #14363808}
+#iceHome a:after{content:'›';margin-left:auto;font-size:24px;color:#427a77}
+#iceHome a svg{width:26px;fill:none;stroke:#227b74;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#iceHome #iceStart{background:linear-gradient(130deg,#105453,#10353f);color:white;flex-wrap:wrap;text-align:left;padding:20px;cursor:pointer}
+#iceStart svg{width:100%;height:clamp(88px,16vh,148px)}
+#iceStart strong{font-size:22px}
+#iceStart small{display:block;font:13px system-ui;color:#d0eae5;margin-top:5px}
+#iceStart i{margin-left:auto;background:#c9f484;color:#123f42;font-style:normal;width:42px;line-height:42px;border-radius:50%;text-align:center}
+#iceHome p{text-align:center;font-size:12px;line-height:1.7;color:#506e6c}
+#iceBar{display:flex;justify-content:space-between;padding:15px 5%;background:#e4f0e8;color:#133e41;position:sticky;top:0;z-index:30}
+#iceBar a{color:inherit;font-weight:bold;text-decoration:none}
+body[data-screen=courses] .topbar{height:auto;min-height:68px;flex-wrap:wrap;padding-block:12px;gap:10px}
+body[data-screen=courses] .top-meta{display:flex;flex-wrap:wrap}
+</style></head>
+<body data-screen="home">
 <header class="topbar"><a class="brand" href="#"><span class="brand-icon" aria-hidden="true">C<span>•</span></span><span>CourtIQ <b>Ice</b><small>跑位學習室</small></span></a><div class="top-meta"><a class="text-button" href="live.html" style="color:#e3f5dd;border:1px solid #77a99b;border-radius:9px;padding:8px 10px">🏒 即時對弈 · MVP ↗</a><a class="text-button" href="author.html">教材製作室</a><span class="live-dot"></span>基礎學習版 <span class="divider"></span><button id="exportProgress" class="text-button">匯出紀錄 <span aria-hidden="true">↗</span></button></div></header>
-<main>
+<div id="iceHome">
+<h1>今天想練什麼？</h1>
+<button id="iceStart"><svg viewBox="0 0 300 128" aria-hidden="true"><g fill="none" stroke="#97cac6" stroke-width="1.5"><rect x="4" y="4" width="292" height="120" rx="37"/><path d="M150 4v120M99 4v120M201 4v120"/><circle cx="150" cy="64" r="27"/><path d="M24 49h-8v30h8M276 49h8v30h-8"/></g><path d="M56 87Q119 14 172 44T252 65" fill="none" stroke="#bdf490" stroke-width="3" stroke-dasharray="6 5"/><path fill="#bdf490" d="m255 62-10-2 4 10z"/><g fill="#fff"><circle cx="56" cy="87" r="8"/><circle cx="166" cy="88" r="8"/><circle cx="217" cy="37" r="8"/></g><g fill="#fa967c"><circle cx="124" cy="58" r="8"/><circle cx="219" cy="77" r="8"/></g></svg>
+<span><strong>開始今日訓練</strong><small>AI 教練依進度安排課程與補強</small></span><i>▶</i></button>
+<a href="#ask"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H10l-6 4zM8 9h8M8 13h5"/></svg>詢問 AI 教練</a>
+<a href="#results"><svg viewBox="0 0 24 24"><path d="M4 3v17h17M8 16v-4m5 4V8m5 8V4"/></svg>我的學習成果</a>
+<a href="#courses"><svg viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></svg>自由選課</a>
+<p>免登入 · 進度保存在這台裝置的瀏覽器<br>線上教練會將課程與作答摘要傳給 Cloudflare</p>
+</div><div id="iceBar"><a href="#">‹　回首頁</a><strong></strong></div><main>
 <section id="today"><div><strong>AI 教練自主帶課</strong><small id="dailyStatus"></small></div>
 <label>程度 <select id="dailyLevel"><option>自動</option><option>入門</option><option>基礎</option><option>進階</option></select></label>
 <button id="dailyLaunch">開始今日訓練</button>
