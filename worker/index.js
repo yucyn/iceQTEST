@@ -22,7 +22,8 @@ export default {
    const internal=/^(走位理由|十球趨勢|十球挑戰|年度成果|每季成果|每月成果|每週計畫|每週成果|能力分析|自主帶課)｜/.test(scene);
    const sim=/^(走位對照|攻守轉換|門前爭球)/.test(scene);
    
-   const evidence=lookup(question,scene,previous);
+   const shortCue=scene.startsWith('課中提問｜作答前')&&input.frame&&/^(?:我|現在|這時|該|要|應該|先|請問)*(?:看誰|注意誰|看哪位|看哪裡|觀察誰)[？?。]*$/.test(question.trim());
+   const evidence=lookup(shortCue?'這一刻我該'+question:question,scene,previous);
    
    // Only pre-answer observations can enter this branch. The model picks a
    // visible cue, never an answer, future position or fabricated player.
@@ -38,6 +39,7 @@ export default {
     });
     const obj=typeof result.response==='object'?result.response:JSON.parse(result.response);
     let cue=obj?.cue;
+    if(shortCue&&cue==='other')cue='watch';
     if(/隊友/.test(question)&&/距離|間距|多遠/.test(question))cue='gap';
     else if(/冰球/.test(question)&&/各在哪|我在哪|位置/.test(question))cue='position';
     if(['position','gap','watch','pressure'].includes(cue)){
