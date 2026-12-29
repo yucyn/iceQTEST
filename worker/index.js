@@ -39,7 +39,7 @@ export default {
     });
     const obj=typeof result.response==='object'?result.response:JSON.parse(result.response);
     let cue=obj?.cue;
-    if(shortCue&&cue==='other')cue='watch';
+    if(/(?:注意|觀察|看)(?:哪位|誰)/.test(question)&&!/對手|守方|防守者/.test(question))cue='watch';
     if(/隊友/.test(question)&&/距離|間距|多遠/.test(question))cue='gap';
     else if(/冰球/.test(question)&&/各在哪|我在哪|位置/.test(question))cue='position';
     if(['position','gap','watch','pressure'].includes(cue)){

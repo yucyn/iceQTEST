@@ -38,6 +38,7 @@ for(const [i,cue] of ['position','gap','watch'].entries()){
  const r=await ask(questions[i],cue);
  assert.equal(r.calls,1);assert.equal(r.answer,cues[cue]);assert.ok(r.hint);
 }
+assert.equal((await ask('我看不懂這一刻，左翼該先注意誰？','gap')).answer,cues.watch);
 assert.equal((await ask('NHL 最新比分是多少？','gap')).calls,0);
 assert.equal((await ask('隊友受傷頭暈該觀察什麼？','gap')).calls,0);
 console.log('PASS observation routing, unknown and out-of-scope questions');
