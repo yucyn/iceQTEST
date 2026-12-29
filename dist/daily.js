@@ -101,7 +101,7 @@ winger-hold-high/point-and-outlet 後衛控住球後，左翼要讓他看見哪�
 35 左後衛如果衝進底角，對手靠中路那一側會多出什麼空間？
 36 前鋒突然折返時，誰能先到他和球門之間？
 37 看射門方向，球若從遠側護腿彈開，右翼需要多少調整空間？
-38 守門員現在面向哪一側？另一側接球者怎樣能讓他必須橫移？
+38 冰球在球門的哪一側？如果橫傳到另一側，守門員得往哪裡移動？
 39 已追不上沿牆的接球者，還有哪名對手可能從中路威脅球門？
 40 中鋒已經守住哪條回傳線？什麼時候才能確定球往牆邊走？
 B1 A 傳球後，灰色 1 號往哪裡靠？B 還能從哪個角度看見 A？
@@ -153,7 +153,7 @@ export function frameCues(l,id,t){
  const teammates=Object.keys(l.roles).filter(k=>k!==id),rivals=Object.keys(l.opponents);
  const nearest=(list,p)=>[...list].sort((a,b)=>distance(point(l,a,t),p)-distance(point(l,b,t),p))[0];
  const mate=nearest(teammates,me),opp=nearest(rivals,me),near=nearest([...teammates,...rivals],ball);
- const where=k=>name(k)+(/^[A-Z0-9]|^灰色/.test(name(k))?' 在畫面':'在畫面')+zone(point(l,k,t));
+ const where=k=>name(k)+(/^灰色/.test(name(k))?' 在畫面':'在畫面')+zone(point(l,k,t));
  const before=Math.max(0,t-1);
  const delta=distance(me,point(l,mate,t))-distance(point(l,id,before),point(l,mate,before));
  const trend=Math.abs(delta)<10?'變化不大':delta>0?'正在拉開':'正在縮短';
