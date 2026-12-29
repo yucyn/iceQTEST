@@ -58,7 +58,26 @@ export function decision(b,id){
  if(b.guide.code==='31'&&id==='RW')prompt='球偏向腳下，板牆有人逼近。右翼用冰鞋卸力後，要滑到哪裡接回球？';
  if(b.guide.code==='09'&&id==='LW'&&prompt.includes('誰應留在外側'))prompt='隊友已靠近球門，另一人從邊線繞入。左翼要去哪裡提供第二個接球角度？';
  if(error)prompt='這是失誤示範。預測左翼追球會滑到哪裡，再找出他漏掉的傳線。';
- const why=b.uid==='intro/3'?'球被攔下後，最近的人先施壓。C 往左側球門前的中路回補，避免對手直接切入。':r.why;
+ let why=b.uid==='intro/3'?'球被攔下後，最近的人先施壓。C 往左側球門前的中路回補，避免對手直接切入。':r.why;
+ if(id!==l.defaultRole&&!b.focus&&['03','04','05','06','08','09','10'].includes(b.guide.code)){
+  const phase=l.phases.find(p=>p.start<=l.checkpoint&&l.checkpoint<p.end);
+  prompt='你是'+r.name+'（'+id+'）。'+(phase?.title?phase.title+'。':'')+'為了「'+r.job+'」，下一步要在哪裡站位？';
+ }
+ if(b.uid==='net-reverse-attack/low-cycle'&&id==='C'){
+  prompt='球正沿底線滑向門後。你是中鋒 C，去哪裡才能先接到球？';
+  why='球正往右側球門後方滑。中鋒往右上方迎球，縮短對手搶先碰球的時間，另外兩名前鋒分開接應。';
+ }
+ if(b.uid==='net-reverse-attack/reverse-lane'&&id==='C'){
+  prompt='你是中鋒 C，正控球繞過門後。右翼在另一側，要移到哪裡判斷能否反向傳球？';
+ }
+ if(b.uid==='net-reverse-attack/retrieve-attack'&&id==='LW'){
+  prompt='你是左翼 LW，已在右側球門後拿到球。往哪裡帶，能和門前中鋒錯開並找到高位傳線？';
+  why='左翼沿右側門後往畫面上方帶，和門前中鋒拉開角度。高位隊友亮桿、傳線打開才出球，傳完繼續移動。';
+ }
+ if(b.uid==='warmup-shots/punch-turn'&&id==='LW'){
+  prompt='你是左翼 LW，沿邊帶球轉向。中鋒已往門前滑，怎麼走才能保留傳球角度？';
+  why='中鋒已往門前滑。左翼轉向後留在中鋒的斜後方，保持兩人間距，抬頭看傳線，避免帶球擠進同一路線。';
+ }
  return {goal,prompt,why,error};
 }
 export function marker(p,r,used){
@@ -670,7 +689,7 @@ export function mountDaily(pause,request,offline){
      c.follow=r.feedback;note.textContent=r.feedback;narrate(r.feedback);
      field.placeholder='補充剛才的理由';send.textContent='送出補充';save();return;
     }
-    c.feedback=r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
+    c.feedback=!c.action?'你選了「'+v.no+'」，再看一次情境條件，試著比較「'+v.yes+'」':r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
     c.grade=r.grade;c.reason=r.focus==='timing'?1:r.focus==='space'?0:2;
     c.follow='';
     if(!c.explanation){c.failed=true;c.step='correction'}
@@ -687,7 +706,7 @@ export function mountDaily(pause,request,offline){
   };
  }
  function replayReason(c,v){
-  const focus=c.focus;
+  const focus=c.focus==='timing'?'timing':c.focus==='space'||!Object.keys(l.opponents).length?'space':'pressure';
   const cue=focus==='timing'?'看黑球何時換手或改變方向':focus==='space'?'看綠色隊友與橘色球員的間距':'看灰色對手和橘色球員之間的路線';
   $('.dgTop b').textContent=c.grade==='partial'?'再找一個線索':'回看原動畫';
   text.textContent=c.feedback+'。本題線索：'+v.why+'。';
@@ -701,7 +720,8 @@ export function mountDaily(pause,request,offline){
     if(!dialog.open||!svg.isConnected||mode!=='transfer')return;
     t=Math.min(l.predictionTime,from+(now-start)*.00065);
     paint();svg.innerHTML=board.innerHTML;
-    const marks=focus==='timing'?[puck(l,t)]:Object.keys(focus==='space'?l.roles:l.opponents).map(k=>point(l,k,t));
+    const color=focus==='timing'?['#102330']:focus==='space'?['#006e70','#c84e11']:['#596e7a'];
+    const marks=[...svg.querySelectorAll('circle[data-x]')].filter(el=>color.includes(el.getAttribute('fill'))).map(el=>({x:el.getAttribute('cx'),y:el.getAttribute('cy')}));
     for(const p of marks){
      const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
      for(const [a,b] of Object.entries({cx:p.x,cy:p.y,r:40,fill:'none',stroke:'#a53972','stroke-width':6}))ring.setAttribute(a,b);
@@ -820,7 +840,7 @@ export function mountDaily(pause,request,offline){
    }
    const row={uid:bank[task.idx].uid,idx:task.idx,n:task.n,id,ok:!task.miss,date:Date.now()};
    data.history.push(row);run.i++;
-   if(run.i<3){save();start()}else finish();
+   if(run.i<run.tasks.length){save();start()}else finish();
  }
  function finishAssessment(){
   stop();mode='summary';silence();stage('訓練回顧');$('.dgExtra').open=true;$('.dgLesson').hidden=true;$('.dgMeter').style.setProperty('--done','100%');
