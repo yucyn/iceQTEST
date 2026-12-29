@@ -13,6 +13,7 @@ for(const b of bank){
  for(const k of mates){
   const named=talk(k+'啦',color.memory);
   assert.equal(named.memory.key,k);
+  assert.notEqual(talk('那他咧？',named.memory).answer,named.answer);
   assert.equal(talk('那他咧？',named.memory).memory.key,k);
   assert.equal(talk('為什麼啊？',named.memory).memory.key,k);
   assert.ok(talk('那我咧？',named.memory).answer.includes(info.follow));

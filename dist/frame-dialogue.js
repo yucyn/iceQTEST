@@ -58,8 +58,10 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
  }
  if(!key&&!group&&(follow||why)&&prior.key&&(vague||why||/講白|簡單|他在|他往|再說|他跑|他咧|不懂/.test(q)))key=prior.key;
  if(!key&&!group&&(vague||/^(那|這|就)?(他|她|它|那邊那|這邊那|那個|這個|剛才那|剛剛那|哪個|你說的那|那隻|這隻|那位)/.test(q)))return ask(prior.group);
- if(!key&&/^(蛤|啥|看不懂|我不懂|什麼意思|我還是不懂|不知道|怎麼辦|是怎樣|怪怪的|搞不懂|啥意思|不懂|我看嘸|看不懂啦|我看不懂|不太懂|聽不懂)[啊嗎啦喔]*$/.test(q))
+ if(!key&&/^(蛤|啥|看不懂|我不懂|我霧煞煞|霧煞煞|完全看不懂|這啥|這是啥|啥啦|搞啥|我跟不上|我看不太懂|看不太懂|所以勒|到底怎樣|那怎辦|剛剛怎麼了|什麼意思|我還是不懂|不知道|怎麼辦|是怎樣|怪怪的|搞不懂|啥意思|不懂|我看嘸|看不懂啦|我看不懂|不太懂|聽不懂)[啊嗎啦喔]*$/.test(q))
   return tell('你是找不到球員、看不出球往哪裡，還是不懂為什麼要這樣走？先說「我」、「球」或球員代號。',null,all);
+ if(!key&&/^(?:我|我想問|我想知道|那|所以|到底|請問|剛剛|現在|這樣|這個|這邊|那邊|這球|這招|接下來|要|該|怎麼|怎樣|是|啥|什麼|意思|的|啊|啦|嗎|咧|勒|呢|嘛|喔){1,9}$/.test(q))
+  return tell('你想問哪個部分？是橘色球員的位置、球往哪裡走，還是哪位隊友能接球？',null,all);
  if(!key)return;
  if(key==='puck')return tell('黑點在畫面'+area(ball)+'。看它和球員的距離，再判斷誰有機會先碰球。',key);
  const p=pos(key),before=point(l,key,Math.max(0,t-1)),dx=p.x-before.x,dy=p.y-before.y;
@@ -68,11 +70,11 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
  const cue=review?info.why:info.follow||'看球在哪裡，誰還有接應空間？';
  const location=label(key)+' 在畫面'+area(p)+'。';
  if(key===id)return tell(location+'球在'+area(ball)+'。'+cue,key);
- if(prior.key===key&&why){
+ if(prior.key===key&&(why||follow)&&!token){
   const oldBall=puck(l,Math.max(0,t-1));
   const diff=gap(p,ball)-gap(before,oldBall);
   const change=Math.abs(diff)<10?'跟球的距離變化不大':diff>0?'跟球的距離變遠了':'離球更近了';
-  return tell(label(key)+' '+change+'。'+(opp.includes(key)?'這不能證明他想搶球。看看他有沒有擋在球和隊友之間。':'想想從他的位置，球能不能直接傳過去？'),key);
+  return tell(label(key)+' '+change+'。'+(opp.includes(key)?'看他有沒有擋在球和你的隊友之間。':'想想從他的位置，球能不能直接傳過去？'),key);
  }
  const reason=opp.includes(key)?'他是對手，先看他和球之間的路線，不用猜他的意圖。':l.roles[key].name.includes('號')?'他是你的隊友，看看他和你的路線會不會重疊。':'這段他的任務是「'+l.roles[key].job+'」。';
  return tell(location+motion+(why||follow||prior.group?reason:'看他和球之間的空間。'),key);

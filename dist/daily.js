@@ -483,12 +483,15 @@ export function mountDaily(pause,request,offline){
   try{
    const res=await request({method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:current.signal,body:JSON.stringify({scene:scene.slice(0,850),question,previous:lastTurn,frame})});
    if(!res.ok)throw Error();
-   const {answer,sources,basis,cue}=await res.json();if(!answer)throw Error();
+   const {answer,sources,basis,cue,unknown}=await res.json();if(!answer)throw Error();
    if(current===controller){
-    const candidates=cue==='gap'?Object.keys(l.roles).filter(k=>k!==id):cue==='pressure'?Object.keys(l.opponents):cue==='watch'?[...Object.keys(l.opponents),...Object.keys(l.roles).filter(k=>k!==id)]:[];
+    const candidates=cue==='gap'?Object.keys(l.roles).filter(k=>k!==id):cue==='pressure'?Object.keys(l.opponents):cue==='watch'?[...Object.keys(l.roles).filter(k=>k!==id),...Object.keys(l.opponents)]:[];
     const target=mode==='transfer'?null:cue==='watch'?puck(l,t):point(l,id,t);
     const nearest=candidates.sort((a,b)=>distance(point(l,a,t),target)-distance(point(l,b,t),target))[0];
     referent={key:cue==='position'?id:nearest};
+    if(unknown&&frame&&/沒懂|搞不清|搞不懂|看不懂|霧煞煞|問一下|不太懂|什麼意思|怎樣啦|在幹嘛|啥意思/.test(question)){
+     show('這句我還不確定。你想問這段動畫裡的哪位球員，還是冰球的路線？可以補充顏色或代號。');return;
+    }
     show(answer);cite(reply,sources,basis);
    }
   }catch{if(current===controller)show('暫時無法連線查證。可先重播這段動畫。')}
