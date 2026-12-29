@@ -1,5 +1,5 @@
 import {mountNHL} from './nhl.js';
-import {singleRun,decisionPoints,comparison} from './freeze.js';
+import {singleRun,decisionPoints,comparison,region} from './freeze.js';
 import {readPair} from './read-pair.js';
 import {facts,lookup,cite,checks,scope,sources as officialSources} from './evidence.js';
 import {remember,restoreConcepts,situation,conceptName} from './recall.js';
@@ -47,6 +47,27 @@ for(const [i,k] of [0,1,2,3,1,2,0].entries()){
 for(const b of bank){
  b.guide=byCode.get(b.focus?'B'+(b.n-COURSES.length+1):b.l.number);
  b.order=b.guide?.order??100+b.n;
+}
+// Keep the instruction, the rink and the coach on the same decision.
+export function decision(b,id){
+ const {l,quiz}=b,r=l.roles[id],goal=point(l,id,l.predictionTime);
+ const error=r.job.startsWith('失誤');
+ let prompt=(quiz?.[0]||r.prediction).split(/ 請在冰場選出| 請選出能完成| 依「/)[0];
+ if(b.uid==='intro/2')prompt='A 已上前壓迫灰色 1 號，灰色 2 號正往門前靠。B 要守哪裡？';
+ if(b.guide.code==='28'&&id==='C')prompt='左翼準備傳球。中鋒要滑到哪裡接球，才能在傳線打開時回傳？';
+ if(b.guide.code==='31'&&id==='RW')prompt='球偏向腳下，板牆有人逼近。右翼用冰鞋卸力後，要滑到哪裡接回球？';
+ if(b.guide.code==='09'&&id==='LW'&&prompt.includes('誰應留在外側'))prompt='隊友已靠近球門，另一人從邊線繞入。左翼要去哪裡提供第二個接球角度？';
+ if(error)prompt='這是失誤示範。預測左翼追球會滑到哪裡，再找出他漏掉的傳線。';
+ const why=b.uid==='intro/3'?'球被攔下後，最近的人先施壓。C 往左側球門前的中路回補，避免對手直接切入。':r.why;
+ return {goal,prompt,why,error};
+}
+export function marker(p,r,used){
+ const valid=(x,y)=>x>=r+4&&x<=996-r&&y>=r+4&&y<=596-r&&used.every(a=>Math.hypot(a.x-x,a.y-y)>=a.r+r+5);
+ for(let d=0;d<1200;d+=10)for(let j=0;j<(d?24:1);j++){
+  const angle=j*Math.PI/12,x=p.x+d*Math.cos(angle),y=p.y+d*Math.sin(angle);
+  if(valid(x,y)){const m={x,y,r};used.push(m);return m}
+ }
+ throw Error('No space for rink marker');
 }
 const byUID=new Map(bank.map((b,i)=>[b.uid,i]));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -186,17 +207,18 @@ export function mountDaily(pause,request,offline){
  <small>橘色是你　綠色是隊友　灰色是對手　黑點是球</small>
  <div class="dgRow"><button class="dgPlay">暫停</button><button class="dgAgain">重播這段</button><button class="dgSlow">慢放</button></div></div>
  <div class="dgText" aria-live="polite"></div><div class="dgChoices"></div>
- <div class="dgBasis" hidden style="font-size:15px;line-height:1.55;overflow-wrap:anywhere"></div><button class="dgNext"></button>
+ <div class="dgBasis" hidden style="font-size:15px;line-height:1.55;overflow-wrap:anywhere"></div><button class="dgNext" hidden>下一步</button>
  <button class="dgAsk">不懂？問 AI 教練</button>
  <form class="dgChat" hidden>
  <div class="dgTop"><b class="dgContext"></b><button type="button" class="dgBack">回到練習</button></div>
  <div class="dgReply" role="status"></div>
- <button type="button" class="dgQuick"></button>
+ <button type="button" class="dgQuick">現在要看誰？</button>
  <div class="dgField"><input class="dgInput" required maxlength="300" aria-label="課中提問" placeholder="問問這一刻的走位…"><button class="dgSend">送出</button></div>
  <small>線上問答會將問題、上一輪對話和走位摘要傳給 Cloudflare，請勿填寫個資。</small></form>
  <div class="dgSpeak"><button type="button" class="dgMic" style="width:100%;background:#11675e;color:white">🎙 語音提問</button><small class="dgHeard" style="display:block;margin-top:4px" role="status"></small><small>語音可能由瀏覽器連網辨識，問題會送給教練。請勿說出個資。</small></div><details class="dgExtra"><summary>教練提示</summary><div class="dgHint" aria-live="polite"></div></details>
  <div class="dgTransfer" hidden></div><small class="dgSave"></small></div>`;
  const $=s=>dialog.querySelector(s),board=$('svg'),text=$('.dgText'),choices=$('.dgChoices'),next=$('.dgNext'),hint=$('.dgHint');
+ let answerLabel='',decisionInfo;
  let data={history:[]},run,task,l,role,id,t,frame,mode,rate,prev,playing,answers,wrong,retry,seq=0;
  try{
   const old=JSON.parse(localStorage.getItem(key));
@@ -308,10 +330,10 @@ export function mountDaily(pause,request,offline){
   const context=mode==='transfer'?'':'橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
   const local=mode==='transfer'?bank[task.idx].guide.cue:exam?'先看黑色冰球，再找橘色球員和隊友之間的空間。先自己選，交卷後再訂正。':
    /顏色|黑點|灰色|綠色/.test(question)?'橘色是你，綠色是隊友，灰色是對手，黑點是冰球。':
-   review?role.why+' '+(wrong?role.risk:role.job):context+' '+role.watch;
+   review?decisionInfo.why+' '+(wrong?role.risk:role.job):context+' '+role.watch;
   const scene=mode==='transfer'?'課中提問｜作答前，只給觀察線索。'+topics[task.n]+'，情境：'+text.textContent:'課中提問｜'+(review?'示範訂正':'作答前')+'，'+topics[task.n]+'，'+t.toFixed(1)+' 秒。'+context+
    '場上位置：'+Object.keys(l.roles).map(k=>l.roles[k].name+'在'+area(point(l,k,t))).join('、')+'。'+
-   (review?role.job+' '+role.why+' '+role.risk+(wrong?' 學員第一次選錯。':''):'觀察重點：'+role.watch);
+   (review?'示範選項'+answerLabel+'。'+role.job+' '+decisionInfo.why+' '+role.risk+(wrong?' 學員第一次選錯。':''):'觀察重點：'+role.watch);
   function show(answer){
    narrate(answer);
    reply.textContent=question+'\n'+answer;
@@ -460,7 +482,14 @@ export function mountDaily(pause,request,offline){
  $('.dgClose').onclick=()=>dialog.close();
  function paint(){
   let art='<rect x="40" y="50" width="920" height="500" rx="110" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M350 50V550M650 50V550" stroke="#abd5ee" stroke-width="9"/><path d="M500 50V550M110 277H90V323H110ZM890 277H910V323H890Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
-  const dot=(p,label,color,r=31)=>{art+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="'+color+'" stroke="white" stroke-width="5"/><text x="'+p.x+'" y="'+(p.y+10)+'" fill="white" text-anchor="middle" font-size="30" font-weight="bold">'+label+'</text>'};
+  const hero=point(l,id,t),used=[{...hero,r:39}],ball=puck(l,t);
+  // A puck carried at the player's centre is shown beside the badge.
+  const puckDisplay=marker(ball,15,used);
+  let leaders='';
+  const dot=(target,label,color,r=31)=>{
+   const p=!label?puckDisplay:color==='#c84e11'?target:marker(target,r,used);
+   if(distance(p,target)>1)leaders+='<path d="M'+p.x+' '+p.y+'L'+target.x+' '+target.y+'" stroke="'+color+'" stroke-width="5"/><circle cx="'+target.x+'" cy="'+target.y+'" r="6" fill="'+color+'"/>';
+   art+='<circle data-x="'+target.x+'" data-y="'+target.y+'" cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="'+color+'" stroke="white" stroke-width="5"/><text x="'+p.x+'" y="'+(p.y+10)+'" fill="white" text-anchor="middle" font-size="'+(label.length===3?23:label.length===2?27:r<20?22:32)+'" font-weight="bold">'+label+'</text>'};
   if(!bank[task.idx].focus){dot({x:130,y:300},'G','#607e89',18);dot({x:870,y:300},'G','#607e89',18)}
   const trace=(end,color)=>{
    const pts=[];for(let x=0;x<end;x+=.09){const p=point(l,id,x);pts.push(p.x+','+p.y)}
@@ -473,27 +502,33 @@ export function mountDaily(pause,request,offline){
    const pair=readPair(l,t).map(k=>point(l,k,t));
    if(pair.length)art+='<polyline points="'+pair.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#088375" stroke-width="7" stroke-dasharray="12 9"/>';
   }
-  for(const name of Object.keys(l.opponents))dot(point(l,name,t),name.replace(/^O/,''),'#70818c',26);
+  for(const name of Object.keys(l.opponents))dot(point(l,name,t),name.replace(/^O(?=\d)/,''),'#596e7a',34);
   for(const name of Object.keys(l.roles))if(name!==id)dot(point(l,name,t),name,'#006e70');
   dot(point(l,id,t),id,'#c84e11',39);dot(puck(l,t),'','#102330',15);
   if((mode==='ask'||mode==='reason')&&!bank[task.idx].quiz)answers.forEach((p,i)=>dot(p,'選'+(i+1),'#3344a1',39));
   if(['demo','feedback'].includes(mode)){
    art+=comparison(bank[task.idx],id,t,wrong,point);
    if(wrong&&!bank[task.idx].quiz)dot(wrong,'×','#b72544',36);
-   const p=point(l,id,l.predictionTime);
+   const p=decisionInfo.goal;
    art+='<circle cx="'+p.x+'" cy="'+p.y+'" r="47" fill="none" stroke="#00865d" stroke-width="10" stroke-dasharray="15 6"/>';
   }
-  board.innerHTML=art;
+  board.innerHTML=art.replace('/>','/>'+leaders);
   if(mode==='ask'&&!bank[task.idx].quiz)Array.from(board.children).slice(-6).forEach((el,i)=>{
    el.style.cursor='pointer';el.onclick=()=>choices.children[Math.floor(i/2)]?.click();
   });
  }
  function play(){
   stop();let spokenPhase=l.phases.findIndex(p=>p.start<=t&&p.end>t);narrate(animationCue());playing=true;prev=performance.now();$('.dgPlay').textContent='暫停';
+  let holdUntil=0;
   const step=now=>{
    if(!playing)return;
+   if(now<holdUntil){prev=now;frame=requestAnimationFrame(step);return}
+   const before=t;
    const end=mode==='intro'?l.checkpoint:l.duration;
    t=Math.min(end,t+Math.min(100,now-prev)/1000*rate);prev=now;
+   if(mode==='demo'&&before<l.predictionTime&&t>=l.predictionTime&&end>l.predictionTime){
+    t=l.predictionTime;holdUntil=now+850;
+   }
    paint();
    if(mode==='intro'){
     const k=l.phases.findIndex(p=>p.start<=t&&p.end>t);
@@ -520,7 +555,7 @@ export function mountDaily(pause,request,offline){
   }catch{if(token===seq)hint.textContent='AI 暫時無法連線，繼續使用本機教材。'}
  }
  function start(){
-  lastTurn='';input.value='';reply.textContent='';stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];
+  lastTurn='';input.value='';reply.textContent='';stop();task=run.tasks[run.i];l=bank[task.idx].l;id=task.id;role=l.roles[id];decisionInfo=decision(bank[task.idx],id);
   rate=task.reviewReason===1?.52:[.72,.9,1][run.rank];retry=!!task.miss;wrong=null;
   $('.dgSlow').textContent='慢放';$('.dgLesson').hidden=false;
   $('.dgMeta').textContent=run.level+' · '+(run.type||(task.recall?'跨日複習 '+task.recall.round+' · '+conceptName(task.recall.group):task.reviewReason!=null?'換情境複習':task.focusSkill?'補強'+task.focusSkill:task.weak?'弱點複習':task.done?'鞏固練習':'新練習'))+' · 第 '+(run.i+1)+' / '+run.tasks.length+' 題';
@@ -540,15 +575,16 @@ export function mountDaily(pause,request,offline){
  }
  function ask(){
   mode='ask';stage('② 停格 · 預判下一步');t=l.checkpoint;$('.dgPlay').disabled=true;next.hidden=true;
-  const goal=point(l,id,l.predictionTime);
+  const goal=decisionInfo.goal;
   answers=decisionPoints(l,id,point);
   answers.splice(Math.floor(Math.random()*3),0,goal);
-  text.textContent=(retry?'再試一次。':'換你判斷。')+role.prediction.replace(/壓迫 1 號/,'壓迫灰色 1 號')+' 請選橘色球員要滑到的藍圈。';
+  text.textContent=(retry?'再試一次。':'換你判斷。')+decisionInfo.prompt+' 選藍圈。有連線時，看線指向的位置。';
   const quiz=bank[task.idx].quiz;
-  if(quiz){text.textContent=quiz[0];answers=[0,1].map(i=>i===quiz[3]?goal:point(l,id,t))}
+  if(quiz){text.textContent=decisionInfo.prompt;answers=[0,1].map(i=>i===quiz[3]?goal:point(l,id,t))}
   choices.replaceChildren();
   answers.forEach((p,i)=>{
-   const b=document.createElement('button');b.textContent=quiz?quiz[i+1]:'123'[i]+' · '+(p.x<340?'左':p.x>660?'右':'中')+(p.y<245?'上':p.y>355?'下':'側');
+   const b=document.createElement('button');b.textContent=quiz?quiz[i+1]:'123'[i]+' · '+region(p);
+   if(p===goal)answerLabel=b.textContent;
    b.onclick=()=>{
     if(mode!=='ask'||!chat.hidden)return;
     const ok=p===goal;
@@ -571,7 +607,7 @@ export function mountDaily(pause,request,offline){
  }
  function feedback(){
   mode='feedback';stage(wrong?'④ 對照後再試一次':'④ 對照教材');$('.dgPlay').disabled=true;
-  text.textContent=(wrong?'你的選點與示範不同。':'完成！')+role.why+(wrong?' '+role.risk:'');
+  text.textContent=(wrong?'你選了「'+picked+'」。':'')+(decisionInfo.error?'失誤示範落點':'示範答案')+'「'+answerLabel+'」。'+decisionInfo.why+(wrong&&!decisionInfo.error?' '+role.risk:'');
   narrate(text.textContent);showBasis();
   if(run.single){
    next.hidden=false;
@@ -874,13 +910,13 @@ export function mountDaily(pause,request,offline){
    button.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
    note.textContent='教練正在看你的理由…';
    const b=bank[task.idx],ref=checks[b.guide.code];
-   const scene='走位理由｜'+topics[task.n]+'，角色'+role.name+'。情境：'+(b.quiz?.[0]||role.prediction)+'。建議：'+(b.quiz?.[b.quiz[3]+1]||area(point(l,id,l.predictionTime))+'，'+role.job)+'。依據：'+role.why+'。'+facts[ref.ids[0]][2]+'。學員選：'+picked;
+   const scene='走位理由｜'+topics[task.n]+'，角色'+role.name+'。情境：'+decisionInfo.prompt+'。建議：'+answerLabel+'，'+role.job+'。依據：'+decisionInfo.why+'。'+facts[b.quiz?['three','full','give'][+b.uid.split('/')[1]-4]:ref.ids[0]][2]+'。學員選：'+picked;
    try{
     if(!offline()){
      const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:submitted,scene:scene.slice(0,850)})});
      if(res.ok){
       const result=await res.json();
-      if(result.feedback&&['clear','partial','wrong'].includes(result.grade)&&turn===freezeTurn)comment='教練回饋｜'+result.feedback;
+      if(result.feedback&&['clear','partial','wrong'].includes(result.grade)&&turn===freezeTurn)comment=picked!==answerLabel?'教練回饋｜先比較你選的「'+picked+'」和示範的「'+answerLabel+'」。'+role.risk:decisionInfo.error?'教練回饋｜你預測到錯誤走位。實戰應留在高角守住沿牆傳線。':result.grade==='wrong'?'教練回饋｜落點符合示範，再說明原因。'+decisionInfo.why:'教練回饋｜'+result.feedback;
      }
     }
    }catch{}finally{clearTimeout(timeout)}

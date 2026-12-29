@@ -7,10 +7,14 @@ export function singleRun(bank,code,uid){
   uid:b.uid,idx:b.idx,n:b.n,id:b.focus||b.l.defaultRole||'C'
  }))};
 }
+export function region(p){
+ return (p.x<340?'左':p.x>660?'右':'中')+(p.y<245?'上':p.y>355?'下':'側');
+}
 export function decisionPoints(l,id,point){
  const a=point(l,id,l.checkpoint),goal=point(l,id,l.predictionTime);
  const options=[];
  const append=(x,y)=>{
+  if([goal,...options].some(p=>region(p)===region({x,y})))return;
   if(x<115||x>885||y<102||y>498||Math.hypot(x-goal.x,y-goal.y)<145||
     options.some(p=>Math.hypot(x-p.x,y-p.y)<145))return;
   options.push({x,y});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {bank,point} from '../dist/daily.js';
-import {singleRun,decisionPoints,comparison} from '../dist/freeze.js';
+import {bank,point,decision,marker,puck} from '../dist/daily.js';
+import {singleRun,decisionPoints,comparison,region} from '../dist/freeze.js';
 import {facts,checks} from '../dist/evidence.js';
 const codes=new Set(bank.map(b=>b.guide.code));
 assert.equal(codes.size,45);
@@ -18,6 +18,17 @@ for(const b of bank){
  assert.ok(l.checkpoint>0&&l.checkpoint<l.predictionTime&&l.predictionTime<=l.duration);
  for(const id of b.focus?[b.focus]:Object.keys(l.roles)){
   const opts=decisionPoints(l,id,point);
+  const d=decision(b,id);
+  assert.ok(d.prompt.trim()&&d.why.trim()&&l.roles[id].job.trim());
+  assert.deepEqual(d.goal,point(l,id,l.predictionTime));
+  assert.equal(new Set([d.goal,...opts].map(region)).size,3,b.uid+id);
+  for(const t of [0,l.checkpoint,l.predictionTime,l.duration]){
+   const used=[{...point(l,id,t),r:39}];
+   marker(puck(l,t),15,used);
+   for(const name of [...Object.keys(l.opponents),...Object.keys(l.roles)])if(name!==id)marker(point(l,name,t),34,used);
+   for(const p of [d.goal,...opts])marker(p,39,used);
+   assert.ok(used.every(p=>Number.isFinite(p.x+p.y)));
+  }
   assert.equal(opts.length,2,b.uid+id);
   for(const o of opts)for(const t of [l.checkpoint,l.predictionTime,l.duration]){
    assert.doesNotMatch(comparison(b,id,t,o,point),/NaN|undefined/);
