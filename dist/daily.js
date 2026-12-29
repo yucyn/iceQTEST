@@ -78,7 +78,17 @@ export function decision(b,id){
   prompt='你是左翼 LW，沿邊帶球轉向。中鋒已往門前滑，怎麼走才能保留傳球角度？';
   why='中鋒已往門前滑。左翼轉向後留在中鋒的斜後方，保持兩人間距，抬頭看傳線，避免帶球擠進同一路線。';
  }
+ if(b.guide.code==='35'&&id==='LD')why='左後衛從內側斜向板牆，封住持球者切入中路的路線。左後衛自己不要直衝底角，否則會讓出內側。';
+ if(b.uid==='zone-breakout/reverse'&&id==='LD')prompt='同側邊鋒被貼住，右後衛在門後接應。左後衛應退到哪裡，才能把球轉到另一側？';
  return {goal,prompt,why,error};
+}
+export function freezeFeedback(info,role,result,picked,answer){
+ if(picked!==answer)return '先比較你選的「'+picked+'」和示範的「'+answer+'」。'+role.risk;
+ if(info.error)return '你預測到錯誤走位。實戰應留在高角守住沿牆傳線。';
+ if(result.grade==='wrong')return '落點符合示範，再說明原因。'+info.why;
+ if(info.why.includes('左後衛自己不要直衝底角')&&/底角|角落/.test(result.feedback))
+  return '觀察左後衛和對手之間的距離。誰要保護中路？誰正沿板牆帶球？';
+ return result.feedback;
 }
 export function marker(p,r,used){
  // Test the rounded boards as well as the SVG viewport.
@@ -943,7 +953,7 @@ export function mountDaily(pause,request,offline){
      const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:submitted,scene:scene.slice(0,850)})});
      if(res.ok){
       const result=await res.json();
-      if(result.feedback&&['clear','partial','wrong'].includes(result.grade)&&turn===freezeTurn)comment=picked!==answerLabel?'教練回饋｜先比較你選的「'+picked+'」和示範的「'+answerLabel+'」。'+role.risk:decisionInfo.error?'教練回饋｜你預測到錯誤走位。實戰應留在高角守住沿牆傳線。':result.grade==='wrong'?'教練回饋｜落點符合示範，再說明原因。'+decisionInfo.why:'教練回饋｜'+result.feedback;
+      if(result.feedback&&['clear','partial','wrong'].includes(result.grade)&&turn===freezeTurn)comment='教練回饋｜'+freezeFeedback(decisionInfo,role,result,picked,answerLabel);
      }
     }
    }catch{}finally{clearTimeout(timeout)}

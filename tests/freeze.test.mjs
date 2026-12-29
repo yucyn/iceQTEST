@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bank,point,decision,marker,puck} from '../dist/daily.js';
+import {bank,point,decision,marker,puck,freezeFeedback} from '../dist/daily.js';
 import {singleRun,decisionPoints,comparison,region} from '../dist/freeze.js';
 import {facts,checks} from '../dist/evidence.js';
 const codes=new Set(bank.map(b=>b.guide.code));
@@ -37,3 +37,10 @@ for(const b of bank){
  }
 }
 console.log('PASS freeze prompts, sources and alternate positions',codes.size,bank.length);
+
+{
+ const unit=bank.find(b=>b.guide.code==='35');
+ const info=decision(unit,'LD');
+ assert.match(info.why,/左後衛自己不要直衝底角/);
+ assert.doesNotMatch(freezeFeedback(info,unit.l.roles.LD,{grade:'clear',feedback:'避免對手直衝底角'},'1','1'),/避免對手直衝底角/);
+}
