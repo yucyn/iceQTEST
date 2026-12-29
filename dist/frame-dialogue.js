@@ -62,6 +62,7 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
   const change=t===0?'還沒開始變化':Math.abs(delta)<10?'變化不大':delta<0?'正在縮短':'正在拉開';
   return tell('你和'+label(k)+' 的距離'+change+'。'+(opp.includes(k)?'看他能不能封住你的路線。':'看球能不能從你們之間傳過去。'),k);
  }
+ if(!key&&!group&&(/他旁邊|他身邊|他附近/.test(q)||(/[他她]/.test(q)&&(prior.key===id||prior.key==='puck'))))return ask([...team,...opp]);
  if(!key&&!group&&(follow||why)&&prior.key&&(vague||why||/講白|簡單|他在|他往|再說|他跑|他咧|不懂/.test(q)))key=prior.key;
  if(!key&&!group&&/為什麼他|為啥他|你說誰|你指誰|他(旁邊|身邊|附近)|看不懂他|他在做啥|我跟他|他跟我/.test(q))return ask(prior.group);
  if(!key&&!group&&/^(那|所以|這裡|這邊|現在|換|啊|我|要|我能|我該|該|可以|能不能|能|可不可以|應該|是不是|是不是要|可不可以先|要不要|直接|就|先){0,6}(衝|衝上去|衝過去|追|追球|追上去|站哪|站哪裡|怎麼走|往哪走|去哪|滑去哪|跑去哪|做啥|幹嘛|怎麼滑)(嗎|啊|啦|咧|勒|呢|好|比較好)*$/.test(q)){
