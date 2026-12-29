@@ -82,8 +82,33 @@ export function decision(b,id){
  if(b.uid==='zone-breakout/reverse'&&id==='LD')prompt='同側邊鋒被貼住，右後衛在門後接應。左後衛應退到哪裡，才能把球轉到另一側？';
  return {goal,prompt,why,error};
 }
-export function freezeFeedback(info,role,result,picked,answer){
- if(picked!==answer)return '先比較你選的「'+picked+'」和示範的「'+answer+'」。'+role.risk;
+// Derive screen descriptions from the same paths used by paint().
+const zone=p=>({'中側':'中央','左側':'左側中段','右側':'右側中段'}[region(p)]||region(p)+'方');
+export function frameCues(l,id,t){
+ const me=point(l,id,t),ball=puck(l,t),name=k=>l.roles[k]?l.roles[k].name+(k.length>1?'（'+k+'）':''):'灰色 '+k.replace(/^O(?=\d)/,'');
+ const teammates=Object.keys(l.roles).filter(k=>k!==id),rivals=Object.keys(l.opponents);
+ const nearest=(list,p)=>[...list].sort((a,b)=>distance(point(l,a,t),p)-distance(point(l,b,t),p))[0];
+ const mate=nearest(teammates,me),opp=nearest(rivals,me),near=nearest([...teammates,...rivals],ball);
+ const where=k=>name(k)+'在畫面'+zone(point(l,k,t));
+ const before=Math.max(0,t-1);
+ const delta=distance(me,point(l,mate,t))-distance(point(l,id,before),point(l,mate,before));
+ const trend=Math.abs(delta)<10?'變化不大':delta>0?'正在拉開':'正在縮短';
+ const position=where(id)+'，黑色冰球在畫面'+zone(ball)+'。';
+ const watch='先看離球最近的另一位球員。'+where(near)+'，看球和這名球員的距離怎麼變。';
+ const gap='離你最近的隊友是'+name(mate)+'。'+where(mate)+'，'+(t>0?'這段時間你們的間距'+trend+'。':'播放後比較兩人間距。')+'想想兩人有沒有擠在同一條線上。';
+ return {position:position+watch,gap,watch,pressure:opp?where(opp)+'，是目前離你最近的對手。看他和冰球之間有沒有空間。':'這段沒有畫出對手。'+gap};
+}
+export function freezeFeedback(info,role,result,picked,answer,reason='',cues){
+ const plain=reason.replace(/[\s。，！？,.!?]/gu,'');
+ const short=/^(?:我覺得|因為|所以|這樣|我是|我|是|看起來)*(?:有空間|有空檔|比較好|猜的|不知道|不確定|靠猜|比較安全)$/.test(plain)||plain===picked.replace(/\s/g,'');
+ if(picked!==answer){
+  const misconception=/不要|不該|不能|避免|不可以/.test(plain)?'':/擠在同一條|擠成一團/.test(plain)?'大家擠在一起，對手反而能同時封住多個接應點。':/傳到防守者的球桿|傳給對手/.test(plain)?'把球送到防守者的桿面容易被攔下。':/都要追著球|全員追球/.test(plain)?'全員追球會漏掉門前的人或傳線。':'';
+  return '先比較你選的「'+picked+'」和示範的「'+answer+'」。'+(misconception||role.risk);
+ }
+ if(short||result.grade==='partial'){
+  const clue=cues?.[result.focus==='space'?'gap':result.focus==='pressure'?'pressure':'watch']||'重看停格時的冰球和球員位置。';
+  return (info.error?'你預測到失誤，請再說明為何有風險。':'落點符合示範，理由還少一個線索。')+clue+'這和你選的位置有什麼關係？';
+ }
  if(info.error)return '你預測到錯誤走位。實戰應留在高角守住沿牆傳線。';
  if(result.grade==='wrong')return '落點符合示範，再說明原因。'+info.why;
  if(info.why.includes('左後衛自己不要直衝底角')&&/底角|角落/.test(result.feedback))
@@ -358,6 +383,7 @@ export function mountDaily(pause,request,offline){
   e.preventDefault();cancelMic();
   const question=input.value.trim();if(!question||send.disabled)return;
   silence();const exam=testing(run),review=mode==='demo'||mode==='feedback';
+  const frame=mode==='transfer'||review?undefined:{code:bank[task.idx].guide.code,cues:frameCues(l,id,t)};
   const context=mode==='transfer'?'':'橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
   const local=mode==='transfer'?bank[task.idx].guide.cue:exam?'先看黑色冰球，再找橘色球員和隊友之間的空間。先自己選，交卷後再訂正。':
    /顏色|黑點|灰色|綠色/.test(question)?'橘色是你，綠色是隊友，灰色是對手，黑點是冰球。':
@@ -377,7 +403,7 @@ export function mountDaily(pause,request,offline){
   const timer=setTimeout(()=>current.abort(),18000);
   send.disabled=true;reply.textContent='教練正在看這一段…';
   try{
-   const res=await request({method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:current.signal,body:JSON.stringify({scene:scene.slice(0,850),question,previous:lastTurn})});
+   const res=await request({method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:current.signal,body:JSON.stringify({scene:scene.slice(0,850),question,previous:lastTurn,frame})});
    if(!res.ok)throw Error();
    const {answer,sources,basis}=await res.json();if(!answer)throw Error();
    if(current===controller){show(answer);cite(reply,sources,basis)}
@@ -953,7 +979,7 @@ export function mountDaily(pause,request,offline){
      const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:submitted,scene:scene.slice(0,850)})});
      if(res.ok){
       const result=await res.json();
-      if(result.feedback&&['clear','partial','wrong'].includes(result.grade)&&turn===freezeTurn)comment='教練回饋｜'+freezeFeedback(decisionInfo,role,result,picked,answerLabel);
+      if(result.feedback&&['clear','partial','wrong'].includes(result.grade)&&turn===freezeTurn)comment='教練回饋｜'+freezeFeedback(decisionInfo,role,result,picked,answerLabel,submitted,frameCues(l,id,l.checkpoint));
      }
     }
    }catch{}finally{clearTimeout(timeout)}
