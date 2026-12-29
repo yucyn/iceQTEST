@@ -25,7 +25,7 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
  const green=/綠|隊友|自己人|我們的人/.test(q),grey=/灰|對方|敵人|對手/.test(q);
  let group=green?team:grey?opp:null;
  const parts=all.filter(k=>tag(k)===token||(!opp.includes(k)&&l.roles[k].name.length>1&&!l.roles[k].name.includes('號')&&q.includes(l.roles[k].name)));
- if((/哪個|哪位|誰|幾號/.test(q)&&prior.key&&follow&&!group&&!token&&!me&&!/該|要看|先看|注意/.test(q))||/^(哪個|哪一個|誰)(啊|啦|咧)?$/.test(q)&&prior.key){
+ if(prior.key&&/^(?:那|所以|剛才|剛剛|你說|你指|你講|說的|你說的|你講的|你指的|指的|是){0,4}(?:哪一?個|哪一?位|誰|幾號)(?:啊|啦|咧|呢|喔|球員)*$/.test(q)){
   if(prior.key==='puck')return tell('我說的是黑色冰球，現在在畫面'+area(ball)+'。','puck');
   return tell('我說的是'+label(prior.key)+'，在畫面'+area(pos(prior.key))+'。',prior.key);
  }
@@ -68,6 +68,12 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
  const cue=review?info.why:info.follow||'看球在哪裡，誰還有接應空間？';
  const location=label(key)+' 在畫面'+area(p)+'。';
  if(key===id)return tell(location+'球在'+area(ball)+'。'+cue,key);
+ if(prior.key===key&&why){
+  const oldBall=puck(l,Math.max(0,t-1));
+  const diff=gap(p,ball)-gap(before,oldBall);
+  const change=Math.abs(diff)<10?'跟球的距離變化不大':diff>0?'跟球的距離變遠了':'離球更近了';
+  return tell(label(key)+' '+change+'。'+(opp.includes(key)?'這不能證明他想搶球。看看他有沒有擋在球和隊友之間。':'想想從他的位置，球能不能直接傳過去？'),key);
+ }
  const reason=opp.includes(key)?'他是對手，先看他和球之間的路線，不用猜他的意圖。':l.roles[key].name.includes('號')?'他是你的隊友，看看他和你的路線會不會重疊。':'這段他的任務是「'+l.roles[key].job+'」。';
  return tell(location+motion+(why||follow||prior.group?reason:'看他和球之間的空間。'),key);
 }

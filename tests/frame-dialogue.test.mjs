@@ -6,6 +6,7 @@ for(const b of bank){
  const l=b.l,id=b.focus||l.defaultRole||'C',info=decision(b,id);
  const talk=(q,prior)=>frameTurn({l,id,info,t:l.checkpoint,point,puck},q,prior);
  for(const q of phrases)assert.ok(talk(q)?.answer.includes('？'),q);
+ for(const q of ["我跟隊友是不是黏太近啦？","這邊我先盯誰比較好啊？","誰在逼我啊？","我跟綠色的會不會擠在一起？","眼睛好忙喔，先瞄誰？","對手有人貼我嗎？","隊友跟我離太遠了嗎？","這邊要先顧誰啦？","灰色有誰壓上來嗎？"])assert.equal(talk(q,{key:id}),undefined,q);
  const color=talk('我是說綠色那個啦',talk(phrases[0]).memory);
  const mates=Object.keys(l.roles).filter(k=>k!==id);
  assert.ok(mates.length===1?color.memory.key===mates[0]:color.memory.group?.length===mates.length,b.uid);
