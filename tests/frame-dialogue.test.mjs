@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {bank,decision,point,puck} from '../dist/daily.js';
+import {frameTurn} from '../dist/frame-dialogue.js';
+const phrases=['欸他幹嘛跑那邊啊？','那個咧？','他怎麼跑去那啦？','他在幹嘛','啊那邊那個呢','蛤？','我看不懂啦','他為啥往那邊跑'];
+for(const b of bank){
+ const l=b.l,id=b.focus||l.defaultRole||'C',info=decision(b,id);
+ const talk=(q,prior)=>frameTurn({l,id,info,t:l.checkpoint,point,puck},q,prior);
+ for(const q of phrases)assert.ok(talk(q)?.answer.includes('？'),q);
+ const color=talk('我是說綠色那個啦',talk(phrases[0]).memory);
+ const mates=Object.keys(l.roles).filter(k=>k!==id);
+ assert.ok(mates.length===1?color.memory.key===mates[0]:color.memory.group?.length===mates.length,b.uid);
+ for(const k of mates){
+  const named=talk(k+'啦',color.memory);
+  assert.equal(named.memory.key,k);
+  assert.equal(talk('那他咧？',named.memory).memory.key,k);
+  assert.equal(talk('為什麼啊？',named.memory).memory.key,k);
+  assert.ok(talk('那我咧？',named.memory).answer.includes(info.follow));
+ }
+ assert.equal(talk('我頭暈該怎麼辦'),undefined);
+ assert.equal(talk('NHL今年誰最強'),undefined);
+ assert.ok(talk('灰色那個呢'));
+ assert.ok(talk('那個99號呢').answer.includes('沒有'));
+}
+console.log('PASS 63 conversations, follow-ups, unknown identities and topic changes');

@@ -1,3 +1,4 @@
+import {frameTurn} from './frame-dialogue.js';
 import {mountNHL} from './nhl.js';
 import {singleRun,decisionPoints,comparison,region} from './freeze.js';
 import {readPair} from './read-pair.js';
@@ -411,8 +412,9 @@ export function mountDaily(pause,request,offline){
  status();
 
  const chat=$('.dgChat'),input=$('.dgInput'),reply=$('.dgReply'),send=$('.dgSend');
- let resume=false,controller,lastTurn='';
+ let resume=false,controller,lastTurn='',referent={};
  function stage(label){
+  referent={};lastTurn='';reply.textContent='';
   cancelMic();
   $('.dgTop b').textContent=label;
   $('.dgExtra').open=false;
@@ -465,6 +467,14 @@ export function mountDaily(pause,request,offline){
    lastTurn=reply.textContent.slice(-650);input.value='';
    reply.scrollIntoView({block:'nearest'});
   }
+  if(!exam&&mode!=='transfer'){
+   const turn=frameTurn({l,id,t,point,puck,info:decisionInfo,review},question,referent);
+   if(turn){
+    referent=turn.memory;
+    show(turn.answer);
+    return;
+   }
+  }
   if(exam){show('本機提示 · '+local);return}
   if(offline()){const ref=lookup(question,scene);show(ref.answer||'本機提示 · '+local);cite(reply,ref.sources,'本機教材與已收錄資料。');return}
   const current=controller=new AbortController();
@@ -473,8 +483,14 @@ export function mountDaily(pause,request,offline){
   try{
    const res=await request({method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:current.signal,body:JSON.stringify({scene:scene.slice(0,850),question,previous:lastTurn,frame})});
    if(!res.ok)throw Error();
-   const {answer,sources,basis}=await res.json();if(!answer)throw Error();
-   if(current===controller){show(answer);cite(reply,sources,basis)}
+   const {answer,sources,basis,cue}=await res.json();if(!answer)throw Error();
+   if(current===controller){
+    const candidates=cue==='gap'?Object.keys(l.roles).filter(k=>k!==id):cue==='pressure'?Object.keys(l.opponents):cue==='watch'?[...Object.keys(l.opponents),...Object.keys(l.roles).filter(k=>k!==id)]:[];
+    const target=mode==='transfer'?null:cue==='watch'?puck(l,t):point(l,id,t);
+    const nearest=candidates.sort((a,b)=>distance(point(l,a,t),target)-distance(point(l,b,t),target))[0];
+    referent={key:cue==='position'?id:nearest};
+    show(answer);cite(reply,sources,basis);
+   }
   }catch{if(current===controller)show('暫時無法連線查證。可先重播這段動畫。')}
   finally{clearTimeout(timer);if(current===controller){controller=null;send.disabled=false}}
  };
