@@ -18,7 +18,7 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
  const follow=/^(那|所以|然後|可是|啊|他|她|它|這|這樣|剛剛|剛才|你說的|你講的|到底|你說|咦|為什麼|為啥|為何|幹嘛|怎麼會|哪一個|哪個|誰|再說|簡單|講白|說白|不懂|還是看不懂)/.test(q);
  const me=/^我$|橘|我自己|我本人|^(那|啊|換|所以)?我(咧|勒|哩|呢|在哪|是哪|要幹嘛|該幹嘛|要怎樣|怎麼辦|的話|自己|$)/.test(q);
  const blue=/藍(圈|色)|選項/.test(q);
- if(blue&&/幾|哪|是什麼|啥|代表|意思|選/.test(q))return tell('藍圈是候選位置，圈內「選」後的數字對應下方按鈕。灰色才是對手。'+(review?info.why:'先找橘色的自己，再看球。'));
+ if(blue&&/幾|哪|是什麼|啥|代表|意思|選|那個|這個|是指/.test(q))return tell('藍圈是候選位置，圈內「選」後的數字對應下方按鈕。灰色才是對手。'+(review?info.why:'先找橘色的自己，再看球。'));
  if(/^球$|黑點|黑色那|冰球在哪|球跑哪|球咧|球勒|球呢|球在哪|球在哪邊/.test(q)&&!me&&!/我跟|我和|我跟球/.test(q))return tell('黑點是冰球，現在在畫面'+area(ball)+'。先比較它跟橘色球員的距離。','puck');
  const codes=q.match(/[A-Z]+|\d+|[一二三四五六七八九]號/g)||[];
  const token=codes[0]?.replace(/([一二三四五六七八九])號/,(_,s)=>String('一二三四五六七八九'.indexOf(s)+1));
@@ -56,9 +56,20 @@ export function frameTurn({l,id,t,point,puck,info,review},question,prior={}){
   if(group.length!==1)return ask(group);
   key=group[0];
  }
+ if(!key&&!group&&prior.key&&prior.key!=='puck'&&prior.key!==id&&/我跟他|他跟我|離我(近|遠)|他離我/.test(q)){
+  const k=prior.key;
+  const delta=gap(pos(id),pos(k))-gap(point(l,id,Math.max(0,t-1)),point(l,k,Math.max(0,t-1)));
+  const change=t===0?'還沒開始變化':Math.abs(delta)<10?'變化不大':delta<0?'正在縮短':'正在拉開';
+  return tell('你和'+label(k)+' 的距離'+change+'。'+(opp.includes(k)?'看他能不能封住你的路線。':'看球能不能從你們之間傳過去。'),k);
+ }
  if(!key&&!group&&(follow||why)&&prior.key&&(vague||why||/講白|簡單|他在|他往|再說|他跑|他咧|不懂/.test(q)))key=prior.key;
+ if(!key&&!group&&/為什麼他|為啥他|你說誰|你指誰|他(旁邊|身邊|附近)|看不懂他|他在做啥|我跟他|他跟我/.test(q))return ask(prior.group);
+ if(!key&&!group&&/^(那|所以|這裡|這邊|現在|換|啊|我|要|我能|我該|該|可以|能不能|能|可不可以|應該|是不是|是不是要|可不可以先|要不要|直接|就|先){0,6}(衝|衝上去|衝過去|追|追球|追上去|站哪|站哪裡|怎麼走|往哪走|去哪|滑去哪|跑去哪|做啥|幹嘛|怎麼滑)(嗎|啊|啦|咧|勒|呢|好|比較好)*$/.test(q)){
+  if(review)return tell(info.why,id);
+  return tell('先看橘色的你和球之間的路線。'+(info.follow||'如果你離開原來的位置，誰能接應或補位？'),id);
+ }
  if(!key&&!group&&(vague||/^(那|這|就)?(他|她|它|那邊那|這邊那|那個|這個|剛才那|剛剛那|哪個|你說的那|那隻|這隻|那位)/.test(q)))return ask(prior.group);
- if(!key&&/^(蛤|啥|看不懂|我不懂|我霧煞煞|霧煞煞|完全看不懂|這啥|這是啥|啥啦|搞啥|我跟不上|我看不太懂|看不太懂|所以勒|到底怎樣|那怎辦|剛剛怎麼了|什麼意思|我還是不懂|不知道|怎麼辦|是怎樣|怪怪的|搞不懂|啥意思|不懂|我看嘸|看不懂啦|我看不懂|不太懂|聽不懂)[啊嗎啦喔]*$/.test(q))
+ if(!key&&/^(這邊是幹嘛|這啥意思|這是怎樣|那是什麼|剛那是什麼|蛤|啥|看不懂|我不懂|我霧煞煞|霧煞煞|完全看不懂|這啥|這是啥|啥啦|搞啥|我跟不上|我看不太懂|看不太懂|所以勒|到底怎樣|那怎辦|剛剛怎麼了|什麼意思|我還是不懂|不知道|怎麼辦|是怎樣|怪怪的|搞不懂|啥意思|不懂|我看嘸|看不懂啦|我看不懂|不太懂|聽不懂)[啊嗎啦喔]*$/.test(q))
   return tell('你是找不到球員、看不出球往哪裡，還是不懂為什麼要這樣走？先說「我」、「球」或球員代號。',null,all);
  if(!key&&/^(?:我|我想問|我想知道|那|所以|到底|請問|剛剛|現在|這樣|這個|這邊|那邊|這球|這招|接下來|要|該|怎麼|怎樣|是|啥|什麼|意思|的|啊|啦|嗎|咧|勒|呢|嘛|喔){1,9}$/.test(q))
   return tell('你想問哪個部分？是橘色球員的位置、球往哪裡走，還是哪位隊友能接球？',null,all);
