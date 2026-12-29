@@ -3,9 +3,12 @@ import {bank,decision,frameCues,freezeFeedback} from '../dist/daily.js';
 import worker from '../worker/index.js';
 
 const questions=['現在跟冰球各在哪裡？我要觀察什麼？','怎麼看隊友和我的距離？','該先注意誰？'];
-let count=0;
+const prompts=new Set();let count=0;
 for(const b of bank){
  const {l}=b;
+ const {follow}=decision(b,b.focus||l.defaultRole||'C');
+ assert.ok(follow?.endsWith('？'),b.uid);
+ assert.ok(!prompts.has(follow),b.uid);prompts.add(follow);
  for(const id of b.focus?[b.focus]:Object.keys(l.roles)){
   const role=l.roles[id],info=decision(b,id);
   const cues=frameCues(l,id,l.checkpoint);

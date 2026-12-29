@@ -48,6 +48,69 @@ for(const b of bank){
  b.guide=byCode.get(b.focus?'B'+(b.n-COURSES.length+1):b.l.number);
  b.order=b.guide?.order??100+b.n;
 }
+const followQuestions=new Map(`01 爭球後左後衛拿到球，哪個對手可能擋住他傳給中鋒的路？
+post-up-regroup/open 邊鋒前面還有空間。中鋒若跟他滑在同一路線，會少掉哪個傳球角度？
+post-up-regroup/pressure 對手靠向邊鋒時，哪裡多出一條短傳路線？
+zone-breakout/wall 同側邊鋒和上搶者誰能先碰球？第一傳出手後誰能接應？
+zone-breakout/reverse 同側傳線被封住時，門後還有哪位隊友能接到球？
+give-and-go/return 球交給左翼後，原本盯你的對手正看著誰？
+give-and-go/covered 盯人者還跟著中鋒，如果硬要回傳，誰可能先碰到球？
+two-on-one/lane 後衛守在兩人之間，他的球桿先擋住的是傳線還是射線？
+two-on-one/challenge 後衛往持球者靠近，另一側隊友的接球空間怎麼變？
+defensive-side/cut 球傳出去以後，原持球者往哪裡切？他和球門之間還有誰？
+defensive-side/carry 持球者沿邊線走，哪位隊友還能顧到門前？
+defensive-side/practice-009 如果防守者直接撲到牆邊，持球者能從哪裡往門前切？
+film-forecheck/angle 從不同方向接近持球者，會讓他多出或少掉哪個中路出口？
+film-forecheck/reverse 第一人已經壓住持球側，球門後還有哪一條路？
+film-forecheck/middle 如果第三人也進角落，誰能阻止對方從中路出球？
+net-reverse-attack/low-cycle 看球沿底線移動，中鋒與其他兩名前鋒誰比較接近落點？
+net-reverse-attack/reverse-lane 看另一側的右翼，傳到他之前有沒有對手能先碰球？
+net-reverse-attack/retrieve-attack 門前中鋒在哪裡？左翼帶球時怎樣才看得到高位隊友？
+warmup-shots/punch-turn 中鋒往門前滑時，左翼跟著擠進同一路線會失去哪個傳球角度？
+warmup-shots/inside-rotation 一人已接近球門，另一人從外側繞入。兩人的路線在哪裡可能重疊？
+warmup-shots/point-one-timer 回傳到高位之前，哪位隊友還在射門路線附近？
+center-net-front/front-covered 左後衛已經跟球，門前的灰色 OL 還有誰能顧？
+center-net-front/recover-front 中鋒和左後衛都跟到了門後，誰可能在門前接到傳球？
+center-net-front/far-post-handoff 中鋒在顧誰？持球者從門後繞出時，哪一側需要有人接手？
+winger-hold-high/hold-high 角落已經有人施壓，誰還能看住沿牆接應的人？
+winger-hold-high/deny-wall 左翼往下追球之後，哪一條原本被守住的傳線打開了？
+winger-hold-high/point-and-outlet 後衛控住球後，左翼要讓他看見哪條斜線？
+12 冰球往外移動時，球和身體之間的距離怎麼變？
+13 假動作之後，哪一側有空間把球拉回桿面？
+14 對手加速時，後衛怎麼同時保持距離和保護內側？
+15 追兵從哪一側靠近？身體要隔在哪兩者之間？
+16 換角度以前，哪個對手可能封住射門路線？
+17 中間的路線被擋住，繞開後能看見哪一側的球門？
+18 球從側面來，接球者在球抵達前要準備好什麼？
+19 看追兵和球網的相對位置，轉彎後哪一側有出球空間？
+20 如果左翼也跟到牆邊，原本守住的回傳線會怎樣？
+21 右翼接穩球之前，後衛提早衝上去會留下什麼空檔？
+22 出球後如果留在原地，對手還能用同一條線封住回傳嗎？
+23 射門角度很小時，高位隊友能替你增加哪個傳球選擇？
+24 門前已經有隊友，中鋒跟他站在同一層會擋住哪條路線？
+25 對手的桿面封住原本的傳線時，另一側有什麼不同？
+26 兩翼都拉開了，中鋒如果也靠到邊線，誰能接中間的短傳？
+27 防守者跟著內切後，原來守住的哪一條路變寬了？
+28 左翼什麼時候轉向你？回傳前還要確認哪條線？
+29 左後衛把球打向底板後，球可能先到哪一側？誰能搶先接到？
+30 中鋒把球留下後繼續往哪裡滑？左翼怎麼和他錯開？
+31 球靠近腳下時，哪一側有人逼近？把球導向那邊有什麼風險？
+32 傳球越過防守桿之後，如果中鋒遇到壓力，誰能讓他回傳？
+33 右翼有沒有接穩球？右後衛加入前，誰還留在後面？
+34 對手往牆邊靠時，左翼能從哪個角度把球交給左後衛？
+35 左後衛如果衝進底角，對手靠中路那一側會多出什麼空間？
+36 前鋒突然折返時，誰能先到他和球門之間？
+37 看射門方向，球若從遠側護腿彈開，右翼需要多少調整空間？
+38 守門員現在面向哪一側？另一側接球者怎樣能讓他必須橫移？
+39 已追不上沿牆的接球者，還有哪名對手可能從中路威脅球門？
+40 中鋒已經守住哪條回傳線？什麼時候才能確定球往牆邊走？
+B1 A 傳球後，灰色 1 號往哪裡靠？B 還能從哪個角度看見 A？
+B2 如果 C 跟在 A 身旁，A 傳給 B 和 C 的角度會有什麼變化？
+B3 A 已經壓迫灰色 1 號。灰色 2 號離左側球門有多近？
+B4 球被攔下那一刻，哪個球門開始有危險？
+intro/4 A 已有 B 可以往前傳，C 怎麼讓第二條傳線和第一條錯開？
+intro/5 灰色 1 號有人壓迫時，灰色 2 號和左邊球門之間還有誰？
+intro/6 灰色 1 號跟著球往下靠，A 停在原地會讓 B 少掉什麼選擇？`.split("\n").map(line=>{const i=line.indexOf(" ");return [line.slice(0,i),line.slice(i+1)]}));
 // Keep the instruction, the rink and the coach on the same decision.
 export function decision(b,id){
  const {l,quiz}=b,r=l.roles[id],goal=point(l,id,l.predictionTime);
@@ -80,7 +143,8 @@ export function decision(b,id){
  }
  if(b.guide.code==='35'&&id==='LD')why='左後衛從內側斜向板牆，封住持球者切入中路的路線。左後衛自己不要直衝底角，否則會讓出內側。';
  if(b.uid==='zone-breakout/reverse'&&id==='LD')prompt='同側邊鋒被貼住，右後衛在門後接應。左後衛應退到哪裡，才能把球轉到另一側？';
- return {goal,prompt,why,error};
+ const follow=id===(b.focus||l.defaultRole||'C')?(followQuestions.get(b.uid)||followQuestions.get(b.guide.code)):null;
+ return {goal,prompt,why,error,follow};
 }
 // Derive screen descriptions from the same paths used by paint().
 const zone=p=>({'中側':'中央','左側':'左側中段','右側':'右側中段'}[region(p)]||region(p)+'方');
@@ -89,13 +153,13 @@ export function frameCues(l,id,t){
  const teammates=Object.keys(l.roles).filter(k=>k!==id),rivals=Object.keys(l.opponents);
  const nearest=(list,p)=>[...list].sort((a,b)=>distance(point(l,a,t),p)-distance(point(l,b,t),p))[0];
  const mate=nearest(teammates,me),opp=nearest(rivals,me),near=nearest([...teammates,...rivals],ball);
- const where=k=>name(k)+'在畫面'+zone(point(l,k,t));
+ const where=k=>name(k)+(/^[A-Z0-9]|^灰色/.test(name(k))?' 在畫面':'在畫面')+zone(point(l,k,t));
  const before=Math.max(0,t-1);
  const delta=distance(me,point(l,mate,t))-distance(point(l,id,before),point(l,mate,before));
  const trend=Math.abs(delta)<10?'變化不大':delta>0?'正在拉開':'正在縮短';
  const position=where(id)+'，黑色冰球在畫面'+zone(ball)+'。';
  const watch='先看離球最近的另一位球員。'+where(near)+'，看球和這名球員的距離怎麼變。';
- const gap='離你最近的隊友是'+name(mate)+'。'+where(mate)+'，'+(t>0?'這段時間你們的間距'+trend+'。':'播放後比較兩人間距。')+'想想兩人有沒有擠在同一條線上。';
+ const gap='最近的隊友'+where(mate)+'，'+(t>0?'這段時間你們的間距'+trend+'。':'播放後比較兩人間距。')+'想想兩人有沒有擠在同一條線上。';
  return {position:position+watch,gap,watch,pressure:opp?where(opp)+'，是目前離你最近的對手。看他和冰球之間有沒有空間。':'這段沒有畫出對手。'+gap};
 }
 export function freezeFeedback(info,role,result,picked,answer,reason='',cues){
@@ -107,7 +171,8 @@ export function freezeFeedback(info,role,result,picked,answer,reason='',cues){
  }
  if(short||result.grade==='partial'){
   const clue=cues?.[result.focus==='space'?'gap':result.focus==='pressure'?'pressure':'watch']||'重看停格時的冰球和球員位置。';
-  return (info.error?'你預測到失誤，請再說明為何有風險。':'落點符合示範，理由還少一個線索。')+clue+'這和你選的位置有什麼關係？';
+  const start=info.error?'你預測到失誤，請再說明風險。':'落點符合示範，理由還少一個線索。';
+  return start+(info.follow||clue+'這和你選的位置有什麼關係？');
  }
  if(info.error)return '你預測到錯誤走位。實戰應留在高角守住沿牆傳線。';
  if(result.grade==='wrong')return '落點符合示範，再說明原因。'+info.why;
@@ -384,6 +449,9 @@ export function mountDaily(pause,request,offline){
   const question=input.value.trim();if(!question||send.disabled)return;
   silence();const exam=testing(run),review=mode==='demo'||mode==='feedback';
   const frame=mode==='transfer'||review?undefined:{code:bank[task.idx].guide.code,cues:frameCues(l,id,t)};
+  if(frame&&decisionInfo.follow&&t===l.checkpoint){
+   frame.cues.watch=frame.cues.watch.split('，看球')[0]+'。'+decisionInfo.follow;
+  }
   const context=mode==='transfer'?'':'橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
   const local=mode==='transfer'?bank[task.idx].guide.cue:exam?'先看黑色冰球，再找橘色球員和隊友之間的空間。先自己選，交卷後再訂正。':
    /顏色|黑點|灰色|綠色/.test(question)?'橘色是你，綠色是隊友，灰色是對手，黑點是冰球。':
