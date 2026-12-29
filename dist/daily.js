@@ -81,9 +81,11 @@ export function decision(b,id){
  return {goal,prompt,why,error};
 }
 export function marker(p,r,used){
- const valid=(x,y)=>x>=r+4&&x<=996-r&&y>=r+4&&y<=596-r&&used.every(a=>Math.hypot(a.x-x,a.y-y)>=a.r+r+5);
+ // Test the rounded boards as well as the SVG viewport.
+ const inside=(x,y)=>Math.hypot(Math.max(0,Math.abs(x-500)-350),Math.max(0,Math.abs(y-300)-140))<=110-(r===15?21:8);
+ const valid=(x,y)=>inside(x,y)&&x>=r+4&&x<=996-r&&y>=r+4&&y<=596-r&&used.every(a=>Math.hypot(a.x-x,a.y-y)>=a.r+r+5);
  for(let d=0;d<1200;d+=10)for(let j=0;j<(d?24:1);j++){
-  const angle=j*Math.PI/12,x=p.x+d*Math.cos(angle),y=p.y+d*Math.sin(angle);
+  const angle=(p.x>500?Math.PI:0)+j*Math.PI/12,x=p.x+d*Math.cos(angle),y=p.y+d*Math.sin(angle);
   if(valid(x,y)){const m={x,y,r};used.push(m);return m}
  }
  throw Error('No space for rink marker');
@@ -504,11 +506,15 @@ export function mountDaily(pause,request,offline){
   const hero=point(l,id,t),used=[{...hero,r:39}],ball=puck(l,t);
   // A puck carried at the player's centre is shown beside the badge.
   const puckDisplay=marker(ball,15,used);
-  let leaders='';
+  let leaders='',pins='';
   const dot=(target,label,color,r=31)=>{
    const p=!label?puckDisplay:color==='#c84e11'?target:marker(target,r,used);
+   if(label.startsWith('選')&&distance(p,target)>1){
+    const angle=Math.atan2(p.y-target.y,p.x-target.x),x=target.x+Math.cos(angle)*30,y=target.y+Math.sin(angle)*30;
+    pins+='<path d="M'+(p.x-Math.cos(angle)*37)+' '+(p.y-Math.sin(angle)*37)+'L'+x+' '+y+'" stroke="#3344a1" stroke-width="7" stroke-linecap="round" pointer-events="none"/><circle cx="'+x+'" cy="'+y+'" r="8" fill="#3344a1" stroke="white" stroke-width="3" pointer-events="none"/>';
+   }
    if(distance(p,target)>1)leaders+='<path d="M'+p.x+' '+p.y+'L'+target.x+' '+target.y+'" stroke="'+color+'" stroke-width="5"/><circle cx="'+target.x+'" cy="'+target.y+'" r="6" fill="'+color+'"/>';
-   art+='<circle data-x="'+target.x+'" data-y="'+target.y+'" cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="'+color+'" stroke="white" stroke-width="5"/><text x="'+p.x+'" y="'+(p.y+10)+'" fill="white" text-anchor="middle" font-size="'+(label.length===3?23:label.length===2?27:r<20?22:32)+'" font-weight="bold">'+label+'</text>'};
+   art+='<circle data-x="'+target.x+'" data-y="'+target.y+'" cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="'+color+'" stroke="white" stroke-width="5"/><text x="'+p.x+'" y="'+(p.y+10)+'" fill="white" text-anchor="middle" font-size="'+(label.length===3?28:label.length===2?32:r<20?24:35)+'" font-weight="bold">'+label+'</text>'};
   if(!bank[task.idx].focus){dot({x:130,y:300},'G','#607e89',18);dot({x:870,y:300},'G','#607e89',18)}
   const trace=(end,color)=>{
    const pts=[];for(let x=0;x<end;x+=.09){const p=point(l,id,x);pts.push(p.x+','+p.y)}
@@ -521,8 +527,8 @@ export function mountDaily(pause,request,offline){
    const pair=readPair(l,t).map(k=>point(l,k,t));
    if(pair.length)art+='<polyline points="'+pair.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#088375" stroke-width="7" stroke-dasharray="12 9"/>';
   }
-  for(const name of Object.keys(l.opponents))dot(point(l,name,t),name.replace(/^O(?=\d)/,''),'#596e7a',34);
-  for(const name of Object.keys(l.roles))if(name!==id)dot(point(l,name,t),name,'#006e70');
+  for(const name of Object.keys(l.opponents))dot(point(l,name,t),name.replace(/^O(?=\d)/,''),'#596e7a',38);
+  for(const name of Object.keys(l.roles))if(name!==id)dot(point(l,name,t),name,'#006e70',35);
   dot(point(l,id,t),id,'#c84e11',39);dot(puck(l,t),'','#102330',15);
   if((mode==='ask'||mode==='reason')&&!bank[task.idx].quiz)answers.forEach((p,i)=>dot(p,'選'+(i+1),'#3344a1',39));
   if(['demo','feedback'].includes(mode)){
@@ -532,8 +538,9 @@ export function mountDaily(pause,request,offline){
    art+='<circle cx="'+p.x+'" cy="'+p.y+'" r="47" fill="none" stroke="#00865d" stroke-width="10" stroke-dasharray="15 6"/>';
   }
   board.innerHTML=art.replace('/>','/>'+leaders);
-  if(mode==='ask'&&!bank[task.idx].quiz)Array.from(board.children).slice(-6).forEach((el,i)=>{
-   el.style.cursor='pointer';el.onclick=()=>choices.children[Math.floor(i/2)]?.click();
+  if(pins)board.insertAdjacentHTML('beforeend',pins);
+  if(mode==='ask'&&!bank[task.idx].quiz)board.querySelectorAll('circle[fill="#3344a1"][data-x]').forEach((circle,i)=>{
+   for(const el of [circle,circle.nextElementSibling]){el.style.cursor='pointer';el.onclick=()=>choices.children[i]?.click()}
   });
  }
  function play(){

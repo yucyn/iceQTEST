@@ -8,7 +8,12 @@ for(const x of route){
  assert.ok(x.cue&&x.gap&&x.correct&&x.trap&&x.practice);
  assert.notEqual(x.correct,x.trap);
 }
-for(const c of COURSES)assert.ok(byCode.has(c.number),c.title);
+// Additional free-practice drills have no guided assessment yet.
+for(let i=1;i<=40;i++){
+ const code=String(i).padStart(2,'0');
+ assert.ok(byCode.has(code)&&COURSES.some(c=>c.number===code)&&bank.some(b=>b.guide.code===code),code);
+}
+for(const item of route)assert.ok(bank.some(b=>b.guide.code===item.code),item.code);
 for(const b of bank)assert.ok(b.guide&&b.rank===b.guide.level,b.uid);
 assert.deepEqual(nextSession({history:[],exams:[]}).tasks.map(t=>bank[t.idx].guide.code),['B1','B2','B3']);
 for(const c of COURSES.filter(c=>['36','39','40'].includes(c.number)))assert.equal(c.cases[0].lesson.direction,'defend');

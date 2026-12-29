@@ -24,8 +24,9 @@ for(const b of bank){
   assert.equal(new Set([d.goal,...opts].map(region)).size,3,b.uid+id);
   for(const t of [0,l.checkpoint,l.predictionTime,l.duration]){
    const used=[{...point(l,id,t),r:39}];
-   marker(puck(l,t),15,used);
-   for(const name of [...Object.keys(l.opponents),...Object.keys(l.roles)])if(name!==id)marker(point(l,name,t),34,used);
+   const ball=marker(puck(l,t),15,used);
+   assert.ok(Math.hypot(Math.max(0,Math.abs(ball.x-500)-350),Math.max(0,Math.abs(ball.y-300)-140))<=89);
+   for(const name of [...Object.keys(l.opponents),...Object.keys(l.roles)])if(name!==id)marker(point(l,name,t),38,used);
    for(const p of [d.goal,...opts])marker(p,39,used);
    assert.ok(used.every(p=>Number.isFinite(p.x+p.y)));
   }
