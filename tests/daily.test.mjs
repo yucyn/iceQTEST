@@ -1,9 +1,11 @@
+import {byCode} from '../dist/curriculum.js';
 import assert from 'node:assert/strict';
 import {grade,nextSession,bank,plan,assess,puck,point} from '../dist/daily.js';
 import {COURSES,activateLesson} from '../dist/lesson.js';
 import {puck as original} from '../dist/engine.js';
-assert.equal(bank.length,COURSES.reduce((count,c)=>count+c.cases.length,0)+7);
+assert.equal(bank.length,COURSES.filter(c=>byCode.has(c.number)).reduce((count,c)=>count+c.cases.length,0)+7);
 assert.equal(new Set(bank.map(x=>x.uid)).size,bank.length);
+assert.deepEqual(Object.keys(bank.find(b=>b.uid==='intro/2').l.opponents),['O1','O2','O3']);
 assert.equal(bank[12].l.number,'07');
 assert.equal(bank[16].l.number,'08');
 for(const [idx,b] of bank.entries()){

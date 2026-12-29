@@ -35,7 +35,7 @@ for(const [i,k] of [0,1,2,3,1,2,0].entries()){
  const paths=play.paths.map(path=>[0,1,2,3].map(j=>[j*2,path[j*2]*1000/600,path[j*2+1]*600/340]));
  const roles={},opponents={};
  paths.slice(0,-1).forEach((points,j)=>{
-  if(j>=(k===0?2:3)){opponents['O'+j]=points;return}
+  if(j>=(k===0?2:3)){opponents['O'+(Object.keys(opponents).length+1)]=points;return}
   const id='ABC'[j];
   roles[id]={points,name:id+' 號',watch:play.intro,job:play.cue,risk:play.error,
    why:play.quiz?.[4]||play.intro,prediction:play.quiz?.[0]||'對方攔下球後，C 要回到哪裡？',tasks:play.tips};
@@ -295,7 +295,7 @@ export function mountDaily(pause,request,offline){
  function openChat(focus){
   silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;micLabel();
   $('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習';
-  $('.dgContext').textContent=role.name+' · '+t.toFixed(1)+' 秒'+(testing(run)?' · 測驗中只提供觀察提示':'');
+  $('.dgContext').textContent=(mode==='transfer'?'換個情況 · '+topics[task.n]:role.name+' · '+t.toFixed(1)+' 秒')+(testing(run)?' · 測驗中只提供觀察提示':'');
   $('.dgQuick').textContent=mode==='transfer'?'這個情境該注意什麼？':wrong?'為什麼這樣走比較好？':'現在要看誰？';
   send.disabled=false;
   if(focus)input.focus({preventScroll:true});chat.scrollIntoView({block:'nearest'});
@@ -305,7 +305,7 @@ export function mountDaily(pause,request,offline){
   e.preventDefault();cancelMic();
   const question=input.value.trim();if(!question||send.disabled)return;
   silence();const exam=testing(run),review=mode==='demo'||mode==='feedback';
-  const context='橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
+  const context=mode==='transfer'?'':'橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
   const local=mode==='transfer'?bank[task.idx].guide.cue:exam?'先看黑色冰球，再找橘色球員和隊友之間的空間。先自己選，交卷後再訂正。':
    /顏色|黑點|灰色|綠色/.test(question)?'橘色是你，綠色是隊友，灰色是對手，黑點是冰球。':
    review?role.why+' '+(wrong?role.risk:role.job):context+' '+role.watch;
@@ -476,7 +476,7 @@ export function mountDaily(pause,request,offline){
   for(const name of Object.keys(l.opponents))dot(point(l,name,t),name.replace(/^O/,''),'#70818c',26);
   for(const name of Object.keys(l.roles))if(name!==id)dot(point(l,name,t),name,'#006e70');
   dot(point(l,id,t),id,'#c84e11',39);dot(puck(l,t),'','#102330',15);
-  if((mode==='ask'||mode==='reason')&&!bank[task.idx].quiz)answers.forEach((p,i)=>dot(p,'123'[i],'#3344a1',39));
+  if((mode==='ask'||mode==='reason')&&!bank[task.idx].quiz)answers.forEach((p,i)=>dot(p,'選'+(i+1),'#3344a1',39));
   if(['demo','feedback'].includes(mode)){
    art+=comparison(bank[task.idx],id,t,wrong,point);
    if(wrong&&!bank[task.idx].quiz)dot(wrong,'×','#b72544',36);
@@ -543,7 +543,7 @@ export function mountDaily(pause,request,offline){
   const goal=point(l,id,l.predictionTime);
   answers=decisionPoints(l,id,point);
   answers.splice(Math.floor(Math.random()*3),0,goal);
-  text.textContent=(retry?'再試一次。':'換你判斷。')+role.prediction+' 示範中會滑到哪個圈？';
+  text.textContent=(retry?'再試一次。':'換你判斷。')+role.prediction.replace(/壓迫 1 號/,'壓迫灰色 1 號')+' 請選橘色球員要滑到的藍圈。';
   const quiz=bank[task.idx].quiz;
   if(quiz){text.textContent=quiz[0];answers=[0,1].map(i=>i===quiz[3]?goal:point(l,id,t))}
   choices.replaceChildren();
