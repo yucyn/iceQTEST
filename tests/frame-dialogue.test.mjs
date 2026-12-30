@@ -5,7 +5,7 @@ const phrases=['欸他幹嘛跑那邊啊？','那個咧？','他怎麼跑去那�
 for(const b of bank){
  const l=b.l,id=b.focus||l.defaultRole||'C',info=decision(b,id);
  const talk=(q,prior)=>frameTurn({l,id,info,t:l.checkpoint,point,puck},q,prior);
- for(const q of ['為什麼他不傳','你說誰','我是說他旁邊那個','那我可以直接衝嗎','我該怎麼走','這邊是幹嘛'])assert.ok(talk(q)?.answer.includes('？'),q);
+ for(const q of ['教練我聽不懂','聽不太懂','為什麼他不傳','你說誰','我是說他旁邊那個','那我可以直接衝嗎','我該怎麼走','這邊是幹嘛'])assert.ok(talk(q)?.answer.includes('？'),q);
  for(const q of phrases)assert.ok(talk(q)?.answer.includes('？'),q);
  for(const q of ["我跟隊友是不是黏太近啦？","這邊我先盯誰比較好啊？","誰在逼我啊？","我跟綠色的會不會擠在一起？","眼睛好忙喔，先瞄誰？","對手有人貼我嗎？","隊友跟我離太遠了嗎？","這邊要先顧誰啦？","灰色有誰壓上來嗎？"])assert.equal(talk(q,{key:id}),undefined,q);
  assert.ok(talk('為什麼他不傳？',{key:id}).memory.group.every(k=>k!==id));

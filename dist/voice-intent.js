@@ -8,6 +8,7 @@ export function spokenText(raw){
  .replace(/隊友是不是考太近/,'隊友是不是靠太近')
  .replace(/(對有|隊有)(?=的距離|拉開)/g,'隊友')
  .replace(/(左|右)候位/g,'$1後衛')
+ .replace(/^(灰色|綠色)哪個/,'$1那個')
  .replace(/^(?:地說|縮)哪個[?？。]*$/,'你說哪個？');
 }
 export const compactVoice=s=>spokenText(s).replace(/[\s，。！？!?、,.]/g,'');
