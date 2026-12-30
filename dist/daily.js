@@ -1,4 +1,5 @@
 import {voiceDecision,spokenText,compactVoice} from './voice-intent.js';
+import {hintFor,analogy,nextHint} from './coach-talk.js';
 import {frameTurn} from './frame-dialogue.js';
 import {mountNHL} from './nhl.js';
 import {singleRun,decisionPoints,comparison,region} from './freeze.js';
@@ -146,7 +147,7 @@ export function decision(b,id){
  if(b.guide.code==='35'&&id==='LD')why='左後衛從內側斜向板牆，封住持球者切入中路的路線。左後衛自己不要直衝底角，否則會讓出內側。';
  if(b.uid==='zone-breakout/reverse'&&id==='LD')prompt='同側邊鋒被貼住，右後衛在門後接應。左後衛應退到哪裡，才能把球轉到另一側？';
  const follow=id===(b.focus||l.defaultRole||'C')?(followQuestions.get(b.uid)||followQuestions.get(b.guide.code)):null;
- return {goal,prompt,why,error,follow};
+ return {goal,prompt,why,error,follow,code:b.guide.code};
 }
 // Derive screen descriptions from the same paths used by paint().
 const zone=p=>({'中側':'中央','左側':'左側中段','右側':'右側中段'}[region(p)]||region(p)+'方');
@@ -169,15 +170,16 @@ export function freezeFeedback(info,role,result,picked,answer,reason='',cues){
  const short=/^(?:我覺得|因為|所以|這樣|我是|我|是|看起來)*(?:有空間|有空檔|比較好|猜的|不知道|不確定|靠猜|比較安全)$/.test(plain)||plain===picked.replace(/\s/g,'');
  if(picked!==answer){
   const misconception=/不要|不該|不能|避免|不可以/.test(plain)?'':/擠在同一條|擠成一團/.test(plain)?'大家擠在一起，對手反而能同時封住多個接應點。':/傳到防守者的球桿|傳給對手/.test(plain)?'把球送到防守者的桿面容易被攔下。':/都要追著球|全員追球/.test(plain)?'全員追球會漏掉門前的人或傳線。':'';
-  return '先比較你選的「'+picked+'」和示範的「'+answer+'」。'+(misconception||role.risk);
+  return '從「'+picked+'」換到「'+answer+'」，再看一次。'+(misconception||role.risk)+' '+(analogy(info.code)||info.follow||'再看一次，換到示範的位置後，哪裡不一樣？');
  }
+ if(info.code==='B3'&&/阻擋一條路|擋一條路|擋路/.test(plain)&&!/[12一二]號/.test(plain))return '你有想到要擋路，很好。A 已經去守 1 號了。你是 B，想擋住 1 號傳給誰？';
  if(short||result.grade==='partial'){
   const clue=cues?.[result.focus==='space'?'gap':result.focus==='pressure'?'pressure':'watch']||'重看停格時的冰球和球員位置。';
-  const start=info.error?'你預測到失誤，請再說明風險。':'落點符合示範，理由還少一個線索。';
+  const start=info.error?'你預測到失誤，請再說明風險。':'位置選對了！再找一個線索。';
   return start+(info.follow||clue+'這和你選的位置有什麼關係？');
  }
  if(info.error)return '你預測到錯誤走位。實戰應留在高角守住沿牆傳線。';
- if(result.grade==='wrong')return '落點符合示範，再說明原因。'+info.why;
+ if(result.grade==='wrong')return '位置選對了，但理由要再想一下。'+(info.follow||role.watch);
  if(info.why.includes('左後衛自己不要直衝底角')&&/底角|角落/.test(result.feedback))
   return '觀察左後衛和對手之間的距離。誰要保護中路？誰正沿板牆帶球？';
  return result.feedback;
@@ -414,7 +416,9 @@ export function mountDaily(pause,request,offline){
 
  const chat=$('.dgChat'),input=$('.dgInput'),reply=$('.dgReply'),send=$('.dgSend');
  let resume=false,controller,lastTurn='',referent={},pendingSpeech;
+ const talked=[];let plainHint='';
  function stage(label){
+  talked.length=0;plainHint='';$('.dgExtra summary').textContent='教練提示';
   pendingSpeech=null;referent={};lastTurn='';reply.textContent='';
   cancelMic();
   $('.dgTop b').textContent=label;
@@ -444,7 +448,7 @@ export function mountDaily(pause,request,offline){
   silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;micLabel();
   $('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習';
   $('.dgContext').textContent=(mode==='transfer'?'換個情況 · '+topics[task.n]:role.name+' · '+t.toFixed(1)+' 秒')+(testing(run)?' · 測驗中只提供觀察提示':'');
-  $('.dgQuick').textContent=mode==='transfer'?'這個情境該注意什麼？':wrong?'為什麼這樣走比較好？':'現在要看誰？';
+  $('.dgQuick').textContent=plainHint?'看不懂題目，換個說法':wrong?'為什麼這樣走比較好？':'現在要看誰？';
   send.disabled=false;
   if(focus)input.focus({preventScroll:true});chat.scrollIntoView({block:'nearest'});
  };
@@ -464,17 +468,29 @@ export function mountDaily(pause,request,offline){
   const scene=mode==='transfer'?'課中提問｜作答前，只給觀察線索。'+topics[task.n]+'，情境：'+text.textContent:'課中提問｜'+(review?'示範訂正':'作答前')+'，'+topics[task.n]+'，'+t.toFixed(1)+' 秒。'+context+
    '場上位置：'+Object.keys(l.roles).map(k=>l.roles[k].name+'在'+area(point(l,k,t))).join('、')+'。'+
    (review?'示範選項'+answerLabel+'。'+role.job+' '+decisionInfo.why+' '+role.risk+(wrong?' 學員第一次選錯。':''):'觀察重點：'+role.watch);
+  const code=bank[task.idx].guide.code;
+  const compare=mode==='transfer'&&task.recall&&!task.check.second?'':analogy(code);
+  const hints=plainHint?[plainHint,compare,'試著把兩個選項各演一次。哪個選擇會讓對手更容易拿到球？']:
+   mode==='transfer'?[local]:[decisionInfo.follow,context+role.watch,compare,frame?.cues.gap];
   function show(answer){
+   if(!exam&&frame&&Object.values(frame.cues).includes(answer)&&talked.includes(answer)&&(/怎麼走|我呢|看誰|不懂|籃球|為什麼|什麼意思|怎麼辦|看哪/.test(question))){
+    answer=nextHint(talked,[...hints,'哪裡卡住了？是分不清誰拿球，還是不知道自己要去哪裡？']);
+   }else{talked.push(answer);if(talked.length>10)talked.shift()}
    narrate(answer);
    reply.textContent=question+'\n'+answer;
    lastTurn=reply.textContent.slice(-650);input.value='';
    reply.scrollIntoView({block:'nearest'});
   }
+  if(!exam&&(plainHint||mode!=='transfer')&&!/受傷|頭暈|疼痛|比分/.test(question)&&/題目.*(不懂|意思|說法)|換個說法|換句話|白話|^(我|教練，?)?(還是)?(看不懂|聽不懂|不懂|什麼意思|甚麼意思)[啊啦？?。]*$|籃球.*(像|比喻|解釋)|像籃球/.test(question)){
+   const pool=/籃球/.test(question)?[compare,...hints]:hints;
+   const answer=nextHint([...talked],[...pool,'你想先弄清楚誰拿球，還是你要做什麼？']);
+   if(answer){show(answer);return}
+  }
   if(!exam&&mode!=='transfer'){
    const turn=frameTurn({l,id,t,point,puck,info:decisionInfo,review},question,referent);
    if(turn){
     referent=turn.memory;
-    show(turn.answer);
+    if(turn.memory?.key===id&&talked.some(a=>a.includes(decisionInfo.follow))&&decisionInfo.follow&&turn.answer.includes(decisionInfo.follow))show(turn.answer.replace(decisionInfo.follow,nextHint([...talked],[compare,role.watch,frame?.cues.gap])));else show(turn.answer);
     return;
    }
   }
@@ -790,7 +806,7 @@ export function mountDaily(pause,request,offline){
  }
  function feedback(){
   mode='feedback';stage(wrong?'④ 對照後再試一次':'④ 對照教材');$('.dgPlay').disabled=true;
-  text.textContent=(wrong?'你選了「'+picked+'」。':'')+(decisionInfo.error?'失誤示範落點':'示範答案')+'「'+answerLabel+'」。'+decisionInfo.why+(wrong&&!decisionInfo.error?' '+role.risk:'');
+  text.textContent=(wrong&&!comment.startsWith('教練回饋')?'你選了「'+picked+'」。':'')+(decisionInfo.error?'失誤示範落點':'示範答案')+'「'+answerLabel+'」。'+decisionInfo.why+(wrong&&!comment.startsWith('教練回饋')?' '+role.risk:'');
   narrate(text.textContent);showBasis();
   if(run.single){
    next.hidden=false;
@@ -853,7 +869,7 @@ export function mountDaily(pause,request,offline){
      c.follow=r.feedback;note.textContent=r.feedback;narrate(r.feedback);
      field.placeholder='補充剛才的理由';send.textContent='送出補充';save();return;
     }
-    c.feedback=!c.action?'你選了「'+v.no+'」，再看一次情境條件，試著比較「'+v.yes+'」':r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
+    c.feedback=!c.action?'你選了「'+v.no+'」。再看一下，'+v.why+'。'+(!task.recall&&analogy(bank[task.idx].guide.code)||'換成「'+v.yes+'」，會有什麼不同？'):r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
     c.grade=r.grade;c.reason=r.focus==='timing'?1:r.focus==='space'?0:2;
     c.follow='';
     if(!c.explanation){c.failed=true;c.step='correction'}
@@ -912,6 +928,11 @@ export function mountDaily(pause,request,offline){
   const g=bank[task.idx].guide,c=task.check;
   const v=task.recall&&!c.second?situation(task.recall.key):variation(g,c.variant);
   mode='transfer';stage('④ 換個情況');stop();seq++;hint.textContent=g.practice;
+  if(['action','explain','pickReason'].includes(c.step)){
+   plainHint=task.recall&&!c.second?'先想像兩種選擇各會發生什麼事。'+g.cue:hintFor(g.code,c.variant);
+   $('.dgExtra summary').textContent='看不懂題目？換個說法';
+   hint.textContent=plainHint;
+  }
   $('.dgLesson').hidden=true;
   $('h2').textContent=topics[task.n];
   choices.replaceChildren();next.hidden=true;
@@ -1075,7 +1096,7 @@ export function mountDaily(pause,request,offline){
  function reasonFirst(label,done){
   const turn=++freezeTurn;
   picked=label;mode='reason';stage('③ 說說你的理由');
-  text.textContent='你選了「'+label+'」。你看到什麼？為什麼這樣走？';
+  text.textContent='你選了「'+label+'」。'+(decisionInfo.follow||'哪個人或哪個空位讓你這樣選？')+' 用自己的話說就好。';
   const form=document.createElement('form');
   form.style.cssText='width:100%;grid-column:1/-1';
   form.innerHTML='<textarea class="dgWhy" required maxlength="250" rows="2" aria-label="停格理由" placeholder="我看到…所以我會…" style="font:16px system-ui;width:100%;padding:10px;border:1px solid #80aaa4;border-radius:10px"></textarea><button style="width:100%">送出理由，看對照</button><small></small>';
@@ -1088,7 +1109,7 @@ export function mountDaily(pause,request,offline){
    if(whyController||!field.value.trim()||mode!=='reason')return;
    submitted=field.value.trim();cancelMic();silence();
    const ctrl=whyController=new AbortController();
-   const fallback='本次未取得 AI 評語，請對照教材，確認你的理由有提到球、隊友或對手的位置。';
+   const fallback='本機提示｜'+(picked!==answerLabel?role.risk:decisionInfo.follow||role.watch);
    comment=fallback;
    const timeout=setTimeout(()=>ctrl.abort(),10000);
    button.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
@@ -1119,7 +1140,7 @@ export function mountDaily(pause,request,offline){
   const mine=document.createElement('details'),summary=document.createElement('summary');
   summary.textContent='我的預判與理由';mine.append(summary,document.createTextNode(picked+' · '+submitted));
   box.append(note,lesson,mine);cite(box,officialSources([key,...ref.ids]),ref.note);
-  narrate(comment+'。'+lesson.textContent,true);
+  narrate(comment,true);
  }
  function openSingle(code,uid){
   if(dialog.open)return;

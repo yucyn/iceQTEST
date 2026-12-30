@@ -65,3 +65,6 @@ for(let t=0;t<10;t+=.025){
 }
 assert.ok(puck(pair,10).x>850);
 assert.ok(lookup('停格判讀').sources.some(s=>s.url===facts.freeze[1]));
+
+for(const code of ['B3','06','10','36'])assert.ok(checks[code].ids.includes('net'));
+assert.match(facts.net[1],/developing-hockey-defencemen-e\.pdf#page=23$/);
