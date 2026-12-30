@@ -22,7 +22,7 @@ export default {
    const internal=/^(走位理由|十球趨勢|十球挑戰|年度成果|每季成果|每月成果|每週計畫|每週成果|能力分析|自主帶課)｜/.test(scene);
    const sim=/^(走位對照|攻守轉換|門前爭球)/.test(scene);
    
-   const shortCue=scene.startsWith('課中提問｜作答前')&&input.frame&&/^(?:我|現在|這時|該|要|應該|先|請問)*(?:看誰|注意誰|看哪位|看哪裡|觀察誰)[？?。]*$/.test(question.trim());
+   const shortCue=scene.startsWith('課中提問｜作答前')&&input.frame&&/^(?:教練|這邊|這裡|我|現在|這時|該|要|應該|先|請問|一下|麻煩|那){0,10}(?:看誰|注意誰|看哪位|看哪裡|觀察誰)[？?。]*$/.test(question.replace(/[\s，,]/g,""));
    const casual=scene.startsWith('課中提問｜作答前')&&input.frame&&/擠|黏|貼太近|隔太遠|靠太近|離太遠|湊一塊|離好遠|卡在一起|黏一塊|跟太緊|盯哪|盯誰|看哪個|瞄誰|顧誰|球跑哪|離球|漏掉誰|看到眼花|看花了|誰逼|誰壓|有人守|有人貼|貼我|盯我|逼我/.test(question);
    const evidence=lookup(casual?'這一刻動畫中的隊友位置，'+question:shortCue?'這一刻我該'+question:question,scene,previous);
    

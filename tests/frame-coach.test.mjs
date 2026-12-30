@@ -42,3 +42,5 @@ assert.equal((await ask('我看不懂這一刻，左翼該先注意誰？','gap'
 assert.equal((await ask('NHL 最新比分是多少？','gap')).calls,0);
 assert.equal((await ask('隊友受傷頭暈該觀察什麼？','gap')).calls,0);
 console.log('PASS observation routing, unknown and out-of-scope questions');
+
+for(const s of ['教練我應該先看誰','教練，我現在要看誰？','這邊我應該先注意誰','請問我應該注意誰'])assert.equal((await ask(s,'gap')).answer,cues.watch,s);
