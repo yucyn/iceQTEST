@@ -876,10 +876,10 @@ export function mountDaily(pause,request,offline){
     if(whyController!==ctrl||!dialog.open)return;
     if(!['clear','partial','wrong'].includes(r.grade)||!r.feedback)throw Error();
     if(r.grade==='partial'&&!c.follow){
-     c.follow=r.feedback;note.textContent=r.feedback;narrate(r.feedback);
+     c.follow=r.feedback;text.textContent=v.q+'？你選「'+(c.action?v.yes:v.no)+'」。';note.textContent=r.feedback;narrate(r.feedback);
      field.placeholder='補充剛才的理由';send.textContent='送出補充';save();return;
     }
-    c.feedback=!c.action?'你選了「'+v.no+'」。再看一下，'+v.why+'。'+(!task.recall&&analogy(bank[task.idx].guide.code)||'換成「'+v.yes+'」，會有什麼不同？'):r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
+    c.feedback=rink?r.feedback.replace(/[。！]+$/,''):!c.action?'你選了「'+v.no+'」。再看一下，'+v.why+'。'+(!task.recall&&analogy(bank[task.idx].guide.code)||'換成「'+v.yes+'」，會有什麼不同？'):r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
     c.grade=r.grade;c.reason=r.focus==='timing'?1:r.focus==='space'?0:2;
     c.follow='';
     if(!c.explanation){c.failed=true;c.step='correction'}
@@ -900,7 +900,7 @@ export function mountDaily(pause,request,offline){
   const cue=focus==='timing'?'看黑球何時換手或改變方向':focus==='space'?'看綠色隊友與橘色球員的間距':'看灰色對手和橘色球員之間的路線';
   if(rink){
    $('.dgTop b').textContent='再看一次剛才的情況';
-   text.textContent=c.feedback+'。'+v.why+'，所以可以試試「'+v.yes+'」。';
+   text.textContent=c.feedback.replace(/[。！]+$/,'')+(/[？?]$/.test(c.feedback)?'':'。')+'試試「'+v.yes+'」。'+v.why+'。';
    narrate(rink.cue+' '+text.textContent);
   }else{
   $('.dgTop b').textContent=c.grade==='partial'?'再找一個線索':'回看原動畫';
@@ -1011,7 +1011,7 @@ export function mountDaily(pause,request,offline){
    c.saved=true;save();
   }
   $('.dgTop b').textContent=c.second&&c.explanation&&c.action?'換題答對 · 下次再複習':revisit?'下次換情境複習':'走位與理由都答對';
-  text.textContent=(c.feedback&&c.explanation?c.feedback+'。':'')+(c.action?'選擇正確。':'建議選「'+v.yes+'」。')+(c.explanation?'判斷依據正確。':'再看一次條件。')+v.why+'。'+(c.recallNote||(revisit?'下次會換個條件再確認。':''));
+  text.textContent=rink&&c.action&&c.explanation&&c.feedback?c.feedback+'。'+(c.recallNote||''):(c.feedback&&c.explanation?c.feedback+'。':'')+(c.action?'選擇正確。':'建議選「'+v.yes+'」。')+(c.explanation?'判斷依據正確。':'再看一次條件。')+v.why+'。'+(c.recallNote||(revisit?'下次會換個條件再確認。':''));
   if(task.recall)$('.dgTop b').textContent=c.usedChoices?'選項練習 · 待口述或打字驗收':revisit?'換位置後再練':'跨日驗收通過';
   const box=$('.dgTransfer');box.hidden=false;box.style.display='block';
   box.replaceChildren();

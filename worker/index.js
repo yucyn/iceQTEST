@@ -1,3 +1,4 @@
+import {findTransfer,observe,assess} from './transfer.js';
 import {lookup,missing,checks,sources} from '../dist/evidence.js';
 // Keep the previously provisioned namespace dormant. No binding or data access.
 export class StudentHistory {
@@ -19,6 +20,9 @@ export default {
    if(!success)return fail(429);
    const {question,scene,previous=''}=input;
    if(typeof question!=='string'||!question.trim()||question.length>300||typeof scene!=='string'||scene.length>850||typeof previous!=='string'||previous.length>700)return fail(400);
+   const transfer=findTransfer(scene);
+   const observation=scene.startsWith('課中提問｜')&&observe(transfer,question,previous);
+   if(observation)return Response.json({answer:observation,hint:true,basis:'依本題示意動畫判讀，風險是可能的結果。',sources:sources(checks[transfer.code].ids.slice(0,1))},{headers});
    const internal=/^(走位理由|十球趨勢|十球挑戰|年度成果|每季成果|每月成果|每週計畫|每週成果|能力分析|自主帶課)｜/.test(scene);
    const sim=/^(走位對照|攻守轉換|門前爭球)/.test(scene);
    
@@ -72,7 +76,7 @@ export default {
     try{obj=typeof result.response==="object"?result.response:JSON.parse(result.response.match(/\{[^{}]*\}/)[0])}catch{return fail(502)}
     const {grade,focus,feedback}=obj;
     if(!['clear','partial','wrong'].includes(grade)||typeof feedback!=='string'||!feedback.trim())return fail(422);
-    return Response.json({grade,focus:['space','timing','pressure'].includes(focus)?focus:'pressure',feedback:feedback.trim().slice(0,130)},{headers});
+    return Response.json({grade,focus:['space','timing','pressure'].includes(focus)?focus:'pressure',feedback:feedback.trim().slice(0,130),...assess(transfer,scene,question,grade)},{headers});
    }
    if(scene.startsWith('十球趨勢｜')){
     const result=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{max_tokens:520,temperature:.18,messages:[
