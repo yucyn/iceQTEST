@@ -559,7 +559,7 @@ export function mountDaily(pause,request,offline){
   if(voiceOn)narrate(!chat.hidden?reply.textContent||'請輸入問題。':mode==='ask'?questionCue():playing?animationCue():text.textContent);
  };
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&dialog.open){cancelMic();silence();if(playing)stop()}
+  if(document.hidden&&dialog.open){pendingSpeech=null;cancelMic();silence();if(playing)stop()}
  });
 
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -590,7 +590,8 @@ export function mountDaily(pause,request,offline){
   let intent=voiceDecision(alts,labels);
   const pending=pendingSpeech;pendingSpeech=null;
   if(intent.retry){askAgain(intent.retry);return}
-  if(pending&&/^(對|對的|是|是的|沒錯|確認|正確|就是這個|確定|好)$/.test(clean)){
+  if(pending&&/^(對|對的|是|是的|沒錯|確認|正確|就是這個|確定|好|對沒錯|是沒錯)$/.test(clean)){
+   if(alts.slice(1).some(a=>/不|取消|別|重來|選/.test(compactVoice(a.transcript)))){askAgain('我聽到不同的回答。請重新說一次你的選項或問題。');return}
    if(pending.index!=null&&labels[pending.index]!==pending.label){askAgain('題目已變更，請再說一次。');return}
    intent=pending;
   }else if(intent.cancel){askAgain('已取消，還沒送出。要改選哪個，或想問什麼？');return}
@@ -625,7 +626,7 @@ export function mountDaily(pause,request,offline){
   input.value=spoken;chat.requestSubmit();
  }
  mic.onclick=()=>{
-  if(listening){cancelMic('已停止聆聽。',true);return}
+  if(listening){pendingSpeech=null;cancelMic('已停止聆聽。',true);return}
   if(!Recognition){notice.textContent='這個瀏覽器不支援語音辨識，請點選答案或輸入問題。';return}
   if(offline()){notice.textContent='只用本機教材時不啟動網路語音辨識，請點選答案或輸入問題。';return}
   if(controller){notice.textContent='請等教練回答完再提問。';return}
@@ -638,6 +639,9 @@ export function mountDaily(pause,request,offline){
     if(rec!==listening)return;
     const result=e.results[e.resultIndex||0];
     if(result?.isFinal===false)return;
+    // A final, non-continuous recognition ends on its own. Aborting it
+    // here makes some mobile engines emit a second error after success.
+    listening=null;clearTimeout(micTimer);
     resolveSpeech(Array.from(result||[]));
    };
    rec.onnomatch=()=>{if(rec===listening){pendingSpeech=null;askAgain('沒聽清楚，可以換個說法嗎？')}};
