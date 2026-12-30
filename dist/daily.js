@@ -485,6 +485,10 @@ export function mountDaily(pause,request,offline){
    lastTurn=reply.textContent.slice(-650);input.value='';
    reply.scrollIntoView({block:'nearest'});
   }
+  if(rink&&!exam&&/^(?:教練|請問|我|那|現在|這裡|這球|該|應該|要|先|可以|最|到底|得|需要)*(?:看|注意|觀察|盯)(?:誰|哪個人|哪一位|哪位球員|哪裡|什麼)[呢嗎啊]*$/.test(question.replace(/[，,？?！!。\s]/g,''))){
+   show(nextHint([...talked],[rink.describe(['P'])+rink.cue,plainHint,rink.describe(['Y','1']),compare]));
+   return;
+  }
   const locationHint=rink?.locate(question);
   if(locationHint&&!exam){show(locationHint);return}
   if(!exam&&(plainHint||mode!=='transfer')&&!/受傷|頭暈|疼痛|比分/.test(question)&&/題目.*(不懂|意思|說法)|換個說法|換句話|白話|^(我|教練，?)?(還是)?(看不懂|聽不懂|不懂|什麼意思|甚麼意思)[啊啦？?。]*$|籃球.*(像|比喻|解釋)|像籃球/.test(question)){
