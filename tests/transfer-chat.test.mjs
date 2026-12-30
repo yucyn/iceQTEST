@@ -1,3 +1,4 @@
+import worker from '../worker/index.js';
 import assert from 'node:assert/strict';
 import {findTransfer,observe,assess} from '../worker/transfer.js';
 import {scenes} from '../dist/transfer-rink.js';
@@ -22,6 +23,20 @@ for(const [code,pair] of scenes)for(const [i,{cue,tracks}] of pair.entries()){
  assert.equal(judge(v.why+'，所以我不會'+v.yes,'wrong'),'wrong');
  assert.equal(judge('因為'+v.why+'，所以我會'+v.yes+'，但我其實不知道'),'partial');
  if(code==='B1'&&i)assert.equal(judge('對手沒看我，所以我切進空檔接球。'),'clear');
+ const run=async(question,selected,AI)=>worker.fetch(new Request('https://example.invalid/',{
+  method:'POST',headers:{'Content-Type':'application/json',Origin:'https://court-iq-ice.vercel.app'},
+  body:JSON.stringify({question,scene:scene+selected})}),{AI,LIMIT:{limit:async()=>({success:true})}});
+ const model={run:async(_,input)=>{
+  const data=JSON.parse(input.messages[1].content);
+  assert.equal(data.畫面,cue);assert.equal(data.原因,v.why);
+  return {response:{grade:'partial',focus:'space'}};
+ }};
+ const offline={run:async()=>{throw Error('temporarily offline')}};
+ const full=await (await run('我看到'+v.why+'，所以我會'+v.yes,v.yes,model)).json();
+ assert.equal(full.source,'model');assert.equal(full.grade,'clear');
+ const missing=await (await run('我覺得比較好',v.yes,offline)).json();
+ assert.equal(missing.source,'lesson');assert.equal(missing.grade,'partial');
+ assert.equal((await run('這個角度可能也有機會',v.yes,offline)).status,503);
  n++;
 }
 assert.equal(n,90);console.log('PASS 90 grounded follow-ups and 270 grade renderings');
