@@ -66,13 +66,28 @@ export function observe(x,q,previous){
  const items=risk?[x.risk,x.hint,x.cue]:[x.cue,x.hint,x.risk];
  return items.find(s=>!previous.includes(s));
 }
+// Recognise a complete cause/action pair in either order. Match the whole
+// statement so an extra negation or a contradictory ending cannot be dropped.
+const compact=s=>s.replace(/[\s、，。！,.!]/gu,'')
+ .replace(/(對手|防守者|1號)(只看球沒看我|沒看到我|沒看我|失去對我的視線)/g,'對手失去對你的視線')
+ .replace(/切進空檔(接球|要球)/g,'切進空檔亮桿')
+ .replace(/隊友已經|隊友已/g,'隊友已').replace(/空位/g,'空檔');
+function completePair(x,q){
+ const reason=compact(x.why),action=compact(x.yes),answer=compact(q);
+ const strip=s=>s.replace(/^(?:那|所以|因此|這時候|這時)?(?:我才會|我會|我想要|我要|我應該|我就|我選擇|我選|我|應該|可以|要)?/,'');
+ const first=answer.replace(/^(?:因為|我看到|我發現|我注意到)/,'');
+ if(first.startsWith(reason)&&[action,'就'+action].includes(strip(first.slice(reason.length))))return true;
+ const split=answer.split(/因為|理由是/);
+ return split.length===2&&strip(split[0])===action&&split[1]===reason;
+}
 export function assess(x,scene,question,grade){
  if(!x||!scene.includes('建議：'+x.yes+'。依據：'+x.why+'。'))return;
  const wrong=scene.endsWith('學員選：'+x.no);
  if(!wrong&&!scene.endsWith('學員選：'+x.yes))return;
  const vague=/^(?:因為|我覺得|我想|這樣|好像|應該|可能|就是|感覺|比較|會|更|很|就|看起來)*(?:好|好一點|安全|有空間|不知道|猜的|不確定|有空檔|可以)[吧啊啦]?$/.test(question.replace(/[\s，。！？,.?!]/g,''));
  if(wrong)return {grade:'wrong',feedback:x.risk};
- if(vague||grade==='partial')return {grade:'partial',feedback:x.hint};
+ if(completePair(x,question))grade='clear';
+ if(vague||compact(question)===compact(x.yes)||grade==='partial')return {grade:'partial',feedback:x.hint};
  if(grade==='wrong')return {grade,feedback:'位置選對了，原因再想想。'+x.risk};
  return {grade,feedback:'你抓到重點了！'+x.why+'。'};
 }

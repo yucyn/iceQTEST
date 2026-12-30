@@ -16,6 +16,12 @@ for(const [code,pair] of scenes)for(const [i,{cue,tracks}] of pair.entries()){
   const out=assess(x,scene+choice,why,grade);
   assert.equal(out.grade,want);assert(out.feedback);
  }
+ const judge=(text,model='partial')=>assess(x,scene+v.yes,text,model).grade;
+ assert.equal(judge(v.yes,'clear'),'partial');
+ assert.equal(judge('我會'+v.yes+'，因為'+v.why),'clear',code);
+ assert.equal(judge(v.why+'，所以我不會'+v.yes,'wrong'),'wrong');
+ assert.equal(judge('因為'+v.why+'，所以我會'+v.yes+'，但我其實不知道'),'partial');
+ if(code==='B1'&&i)assert.equal(judge('對手沒看我，所以我切進空檔接球。'),'clear');
  n++;
 }
 assert.equal(n,90);console.log('PASS 90 grounded follow-ups and 270 grade renderings');
