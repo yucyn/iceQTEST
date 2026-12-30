@@ -88,6 +88,7 @@ export function assess(x,scene,question,grade){
  if(wrong)return {grade:'wrong',feedback:x.risk};
  if(completePair(x,question))grade='clear';
  if(vague||compact(question)===compact(x.yes)||grade==='partial')return {grade:'partial',feedback:x.hint};
+ if(!grade)return;
  if(grade==='wrong')return {grade,feedback:'位置選對了，原因再想想。'+x.risk};
  return {grade,feedback:'你抓到重點了！'+x.why+'。'};
 }
