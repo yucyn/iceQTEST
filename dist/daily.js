@@ -1,4 +1,5 @@
 import {voiceDecision,spokenText,compactVoice} from './voice-intent.js';
+import {scenes,mountRink} from './transfer-rink.js';
 import {hintFor,analogy,nextHint} from './coach-talk.js';
 import {frameTurn} from './frame-dialogue.js';
 import {mountNHL} from './nhl.js';
@@ -331,6 +332,7 @@ export function mountDaily(pause,request,offline){
  <div class="dgLesson"><svg viewBox="0 0 1000 600" aria-label="走位教學冰場"></svg>
  <small>橘色是你　綠色是隊友　灰色是對手　黑點是球</small>
  <div class="dgRow"><button class="dgPlay">暫停</button><button class="dgAgain">重播這段</button><button class="dgSlow">慢放</button></div></div>
+ <div class="dgSituation" hidden></div>
  <div class="dgText" aria-live="polite"></div><div class="dgChoices"></div>
  <div class="dgBasis" hidden style="font-size:15px;line-height:1.55;overflow-wrap:anywhere"></div><button class="dgNext" hidden>下一步</button>
  <button class="dgAsk">不懂？問 AI 教練</button>
@@ -416,8 +418,10 @@ export function mountDaily(pause,request,offline){
 
  const chat=$('.dgChat'),input=$('.dgInput'),reply=$('.dgReply'),send=$('.dgSend');
  let resume=false,controller,lastTurn='',referent={},pendingSpeech;
+ let rink=null;
  const talked=[];let plainHint='';
  function stage(label){
+  rink?.dispose();rink=null;
   talked.length=0;plainHint='';$('.dgExtra summary').textContent='教練提示';
   pendingSpeech=null;referent={};lastTurn='';reply.textContent='';
   cancelMic();
@@ -445,7 +449,7 @@ export function mountDaily(pause,request,offline){
  $('.dgAsk').onclick=()=>openChat(true);
  function openChat(focus){
   pendingSpeech=null;
-  silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;micLabel();
+  rink?.pause();silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;micLabel();
   $('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習';
   $('.dgContext').textContent=(mode==='transfer'?'換個情況 · '+topics[task.n]:role.name+' · '+t.toFixed(1)+' 秒')+(testing(run)?' · 測驗中只提供觀察提示':'');
   $('.dgQuick').textContent=plainHint?'看不懂題目，換個說法':wrong?'為什麼這樣走比較好？':'現在要看誰？';
@@ -465,12 +469,12 @@ export function mountDaily(pause,request,offline){
   const local=mode==='transfer'?bank[task.idx].guide.cue:exam?'先看黑色冰球，再找橘色球員和隊友之間的空間。先自己選，交卷後再訂正。':
    /顏色|黑點|灰色|綠色/.test(question)?'橘色是你，綠色是隊友，灰色是對手，黑點是冰球。':
    review?decisionInfo.why+' '+(wrong?role.risk:role.job):context+' '+role.watch;
-  const scene=mode==='transfer'?'課中提問｜作答前，只給觀察線索。'+topics[task.n]+'，情境：'+text.textContent:'課中提問｜'+(review?'示範訂正':'作答前')+'，'+topics[task.n]+'，'+t.toFixed(1)+' 秒。'+context+
+  const scene=mode==='transfer'?'課中提問｜作答前，只給觀察線索。'+topics[task.n]+'，情境：'+text.textContent+(rink?'。示意動畫：'+rink.cue+'目前停格：'+rink.describe():''):'課中提問｜'+(review?'示範訂正':'作答前')+'，'+topics[task.n]+'，'+t.toFixed(1)+' 秒。'+context+
    '場上位置：'+Object.keys(l.roles).map(k=>l.roles[k].name+'在'+area(point(l,k,t))).join('、')+'。'+
    (review?'示範選項'+answerLabel+'。'+role.job+' '+decisionInfo.why+' '+role.risk+(wrong?' 學員第一次選錯。':''):'觀察重點：'+role.watch);
   const code=bank[task.idx].guide.code;
   const compare=mode==='transfer'&&task.recall&&!task.check.second?'':analogy(code);
-  const hints=plainHint?[plainHint,compare,'試著把兩個選項各演一次。哪個選擇會讓對手更容易拿到球？']:
+  const hints=plainHint?[plainHint,compare,rink?.describe(['Y','P']),'試著把兩個選項各演一次。哪個選擇會讓對手更容易拿到球？']:
    mode==='transfer'?[local]:[decisionInfo.follow,context+role.watch,compare,frame?.cues.gap];
   function show(answer){
    if(!exam&&frame&&Object.values(frame.cues).includes(answer)&&talked.includes(answer)&&(/怎麼走|我呢|看誰|不懂|籃球|為什麼|什麼意思|怎麼辦|看哪/.test(question))){
@@ -481,6 +485,8 @@ export function mountDaily(pause,request,offline){
    lastTurn=reply.textContent.slice(-650);input.value='';
    reply.scrollIntoView({block:'nearest'});
   }
+  const locationHint=rink?.locate(question);
+  if(locationHint&&!exam){show(locationHint);return}
   if(!exam&&(plainHint||mode!=='transfer')&&!/受傷|頭暈|疼痛|比分/.test(question)&&/題目.*(不懂|意思|說法)|換個說法|換句話|白話|^(我|教練，?)?(還是)?(看不懂|聽不懂|不懂|什麼意思|甚麼意思)[啊啦？?。]*$|籃球.*(像|比喻|解釋)|像籃球/.test(question)){
    const pool=/籃球/.test(question)?[compare,...hints]:hints;
    const answer=nextHint([...talked],[...pool,'你想先弄清楚誰拿球，還是你要做什麼？']);
@@ -563,7 +569,7 @@ export function mountDaily(pause,request,offline){
  }
  function questionCue(){
   if(givingReason())return text.textContent;
-  if(mode==='transfer')return text.textContent+'。'+Array.from(choices.children,b=>b.textContent).join('。');
+  if(mode==='transfer')return (rink?rink.cue+' ':'')+text.textContent+'。'+Array.from(choices.children,b=>b.textContent).join('。');
   return text.textContent+'。'+Array.from(choices.children,(b,i)=>bank[task.idx].quiz?(i+1)+'號，'+b.textContent:b.textContent).join('。');
  }
  voiceLabel();
@@ -575,7 +581,7 @@ export function mountDaily(pause,request,offline){
   if(voiceOn)narrate(!chat.hidden?reply.textContent||'請輸入問題。':mode==='ask'?questionCue():playing?animationCue():text.textContent);
  };
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&dialog.open){pendingSpeech=null;cancelMic();silence();if(playing)stop()}
+  if(document.hidden&&dialog.open){rink?.pause();pendingSpeech=null;cancelMic();silence();if(playing)stop()}
  });
 
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -672,7 +678,7 @@ export function mountDaily(pause,request,offline){
  };
  dialog.addEventListener('click',e=>{if(listening&&e.target.closest('button')&&e.target!==mic)cancelMic()},true);
  function stop(){cancelAnimationFrame(frame);playing=false;$('.dgPlay').textContent='播放'}
- dialog.onclose=()=>{if(dialog.open)return;freezeTurn++;if(run?.single&&location.hash==='#freeze-'+run.code)history.replaceState(null,"",location.pathname+location.search+"#courses");stopWhy();closeChat(false);stop();seq++;status()};
+ dialog.onclose=()=>{if(dialog.open)return;rink?.dispose();rink=null;freezeTurn++;if(run?.single&&location.hash==='#freeze-'+run.code)history.replaceState(null,"",location.pathname+location.search+"#courses");stopWhy();closeChat(false);stop();seq++;status()};
  $('.dgClose').onclick=()=>dialog.close();
  function paint(){
   let art='<rect x="40" y="50" width="920" height="500" rx="110" fill="#f4fcff" stroke="#97b8c4" stroke-width="9"/><path d="M350 50V550M650 50V550" stroke="#abd5ee" stroke-width="9"/><path d="M500 50V550M110 277H90V323H110ZM890 277H910V323H890Z" fill="none" stroke="#e69999" stroke-width="6"/><circle cx="500" cy="300" r="82" fill="none" stroke="#bfd6e4" stroke-width="5"/>';
@@ -858,7 +864,7 @@ export function mountDaily(pause,request,offline){
    const timeout=setTimeout(()=>ctrl.abort(),20000);
    note.textContent='教練正在看你的理由…';send.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
    next.hidden=true;
-   const scene='走位理由｜'+(task.recall?'跨日驗收，觀察'+conceptName(task.recall.group)+'，本次角色'+role.name+'。':'')+topics[task.n]+'。情境：'+v.q+'。建議：'+v.yes+'。依據：'+v.why+'。學員選：'+(c.action?v.yes:v.no);
+   const scene='走位理由｜'+(task.recall?'跨日驗收，觀察'+conceptName(task.recall.group)+'，本次角色'+role.name+'。':'')+topics[task.n]+'。情境：'+v.q+'。'+(rink?rink.cue+rink.describe():'')+'建議：'+v.yes+'。依據：'+v.why+'。學員選：'+(c.action?v.yes:v.no);
    try{
     const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:value,scene:scene.slice(0,850)})});
     if(!res.ok)throw Error();
@@ -888,6 +894,11 @@ export function mountDaily(pause,request,offline){
  function replayReason(c,v){
   const focus=c.focus==='timing'?'timing':c.focus==='space'||!Object.keys(l.opponents).length?'space':'pressure';
   const cue=focus==='timing'?'看黑球何時換手或改變方向':focus==='space'?'看綠色隊友與橘色球員的間距':'看灰色對手和橘色球員之間的路線';
+  if(rink){
+   $('.dgTop b').textContent='再看一次剛才的情況';
+   text.textContent=c.feedback+'。'+v.why+'，所以可以試試「'+v.yes+'」。';
+   narrate(rink.cue+' '+text.textContent);
+  }else{
   $('.dgTop b').textContent=c.grade==='partial'?'再找一個線索':'回看原動畫';
   text.textContent=c.feedback+'。本題線索：'+v.why+'。';
   const box=$('.dgTransfer');box.hidden=false;box.style.display='block';box.replaceChildren();
@@ -913,6 +924,7 @@ export function mountDaily(pause,request,offline){
    narrate(c.feedback+'。回看原動畫，'+cue+'。這題要注意，'+v.why);
   }
   replay.onclick=animate;animate();
+  }
   next.hidden=false;next.textContent=c.second?'看複習安排':'換個情境驗收';
   next.onclick=()=>{
    if(c.second)c.step='result';
@@ -928,6 +940,10 @@ export function mountDaily(pause,request,offline){
   const g=bank[task.idx].guide,c=task.check;
   const v=task.recall&&!c.second?situation(task.recall.key):variation(g,c.variant);
   mode='transfer';stage('④ 換個情況');stop();seq++;hint.textContent=g.practice;
+  if((!task.recall||c.second)&&['action','explain','pickReason','correction','result'].includes(c.step)){
+   const scene=scenes.get(g.code)[Number(!!c.variant)];
+   rink=mountRink($('.dgSituation'),scene,c.step==='action'||c.step==='correction');
+  }
   if(['action','explain','pickReason'].includes(c.step)){
    plainHint=task.recall&&!c.second?'先想像兩種選擇各會發生什麼事。'+g.cue:hintFor(g.code,c.variant);
    $('.dgExtra summary').textContent='看不懂題目？換個說法';
