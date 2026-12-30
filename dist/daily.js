@@ -1,3 +1,4 @@
+import {voiceDecision,spokenText,compactVoice} from './voice-intent.js';
 import {frameTurn} from './frame-dialogue.js';
 import {mountNHL} from './nhl.js';
 import {singleRun,decisionPoints,comparison,region} from './freeze.js';
@@ -412,9 +413,9 @@ export function mountDaily(pause,request,offline){
  status();
 
  const chat=$('.dgChat'),input=$('.dgInput'),reply=$('.dgReply'),send=$('.dgSend');
- let resume=false,controller,lastTurn='',referent={};
+ let resume=false,controller,lastTurn='',referent={},pendingSpeech;
  function stage(label){
-  referent={};lastTurn='';reply.textContent='';
+  pendingSpeech=null;referent={};lastTurn='';reply.textContent='';
   cancelMic();
   $('.dgTop b').textContent=label;
   $('.dgExtra').open=false;
@@ -422,6 +423,7 @@ export function mountDaily(pause,request,offline){
   $('.dgBasis').hidden=true;dialog.dataset.step=mode;$('.dgTransfer').hidden=true;$('.dgTransfer').style.display='none';
  }
  function closeChat(continuePlay){
+  pendingSpeech=null;
   cancelMic();
   silence();
   controller?.abort();controller=null;
@@ -438,6 +440,7 @@ export function mountDaily(pause,request,offline){
  function area(p){return (p.x<340?'左':p.x>660?'右':'中')+(p.y<245?'上方':p.y>355?'下方':'側')}
  $('.dgAsk').onclick=()=>openChat(true);
  function openChat(focus){
+  pendingSpeech=null;
   silence();resume=playing;stop();board.inert=true;dialog.classList.add('chatting');chat.hidden=false;micLabel();
   $('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習';
   $('.dgContext').textContent=(mode==='transfer'?'換個情況 · '+topics[task.n]:role.name+' · '+t.toFixed(1)+' 秒')+(testing(run)?' · 測驗中只提供觀察提示':'');
@@ -447,7 +450,7 @@ export function mountDaily(pause,request,offline){
  };
  $('.dgQuick').onclick=()=>{input.value=$('.dgQuick').textContent;chat.requestSubmit()};
  chat.onsubmit=async e=>{
-  e.preventDefault();cancelMic();
+  e.preventDefault();pendingSpeech=null;cancelMic();
   const question=input.value.trim();if(!question||send.disabled)return;
   silence();const exam=testing(run),review=mode==='demo'||mode==='feedback';
   const frame=mode==='transfer'||review?undefined:{code:bank[task.idx].guide.code,cues:frameCues(l,id,t)};
@@ -575,21 +578,47 @@ export function mountDaily(pause,request,offline){
   if(restore&&wasPlaying&&dialog.open&&!document.hidden&&chat.hidden)play();
   wasPlaying=false;
  }
- function resolveSpeech(raw,confidence){
-  const spoken=raw.trim(),clean=spoken.replace(/[\s，。！？!?、,.]/g,'');
-  const answering=(mode==='ask'||mode==='transfer'&&choices.childElementCount>0)&&chat.hidden;
-  if(!clean||spoken.length>300||(confidence>0&&confidence<.45)){
-   cancelMic('沒聽清楚，請再說一次。',true);return;
+ function askAgain(message){
+  cancelMic(message,true);
+  narrate(message);
+ }
+ function resolveSpeech(alts){
+  const raw=spokenText(alts[0]?.transcript),clean=compactVoice(raw);
+  const answering=mode==='ask'||mode==='transfer'&&choices.querySelector(':scope > button')!==null;
+  const explicit=/^(?:我選|我要選|我想選|答案是|選項|選第|我選擇)/.test(clean);
+  const labels=answering&&(chat.hidden||explicit||pendingSpeech)?Array.from(choices.children,b=>b.textContent):[];
+  let intent=voiceDecision(alts,labels);
+  const pending=pendingSpeech;pendingSpeech=null;
+  if(intent.retry){askAgain(intent.retry);return}
+  if(pending&&/^(對|對的|是|是的|沒錯|確認|正確|就是這個|確定|好)$/.test(clean)){
+   if(pending.index!=null&&labels[pending.index]!==pending.label){askAgain('題目已變更，請再說一次。');return}
+   intent=pending;
+  }else if(intent.cancel){askAgain('已取消，還沒送出。要改選哪個，或想問什麼？');return}
+  if(intent.confirm){
+   pendingSpeech={index:intent.index,label:labels[intent.index],reason:intent.reason};
+   askAgain('你是要選「'+labels[intent.index]+'」嗎？再按麥克風說「沒錯」，或重新說一次。');return;
   }
-  if(givingReason()){cancelMic();const f=$('.dgWhy');f.value=((task.check?.follow?f.value+'，':'')+spoken).slice(0,300);notice.textContent='確認文字後，按「送出理由」。';return}
-  if(answering){
-   const index=spokenChoice(clean,Array.from(choices.children,b=>b.textContent));
-   if(index>=0&&(!testing(run)||!(confidence>0&&confidence<.7))){
-    cancelMic();choices.children[index].click();return;
+  if(intent.confirmText){
+   pendingSpeech={text:intent.confirmText};
+   askAgain('你是想問「'+intent.confirmText+'」嗎？再按麥克風說「沒錯」，或換個說法。');return;
+  }
+  if(intent.index!=null){
+   cancelMic();if(!chat.hidden)closeChat(false);
+   choices.children[intent.index]?.click();
+   if(intent.reason&&givingReason()){
+    const field=$('.dgWhy');field.value=intent.reason.slice(0,field.maxLength);
+    notice.textContent='已聽到理由，確認文字後再送出。';
    }
-   if(!/(嗎|呢|什麼|為何|誰|哪|怎|為啥|請問|教練|我想問|[？?]|不懂|看不懂|解釋)/.test(spoken)){
-    cancelMic('還沒送出。說「我選一號」或「教練，我該看誰？」');return;
-   }
+   return;
+  }
+  const spoken=intent.text;
+  if(givingReason()&&!/^(教練|請問|我想問|我有問題)/.test(spoken)){
+   cancelMic();const f=$('.dgWhy');
+   f.value=((task.check?.follow?f.value+'，':'')+spoken).slice(0,f.maxLength);
+   notice.textContent='確認文字後，按「送出理由」。';return;
+  }
+  if(answering&&chat.hidden&&!pending&&!/(嗎|呢|咧|勒|什麼|為何|誰|哪|怎|為啥|請問|教練|我想問|[？?]|不懂|解釋|幹嘛|隊友|對手|太近|距離|那個|跟不上|蛤|有點遠)/.test(spoken)){
+   askAgain('你是要作答還是提問？說「我選一號」或「教練，我該看誰？」');return;
   }
   const restart=wasPlaying;cancelMic();
   if(chat.hidden){openChat(false);resume=restart;$('.dgBack').textContent=resume?'繼續播放':mode==='ask'?'回到作答':'回到練習'}
@@ -603,20 +632,21 @@ export function mountDaily(pause,request,offline){
   silence();wasPlaying=playing;if(playing)stop();input.blur();
   try{
    const rec=listening=new Recognition();
-   rec.lang='zh-TW';rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
+   rec.lang='zh-TW';rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=3;
    micLabel();notice.textContent=givingReason()?'正在聽你的走位理由…':(mode==='ask'||mode==='transfer'&&choices.childElementCount>0)&&chat.hidden?'正在聽… 說「我選一號」或直接問教練。':'正在聽… 請說出你的問題。';
    rec.onresult=e=>{
     if(rec!==listening)return;
     const result=e.results[e.resultIndex||0];
     if(result?.isFinal===false)return;
-    resolveSpeech(result?.[0]?.transcript||'',result?.[0]?.confidence);
+    resolveSpeech(Array.from(result||[]));
    };
+   rec.onnomatch=()=>{if(rec===listening){pendingSpeech=null;askAgain('沒聽清楚，可以換個說法嗎？')}};
    rec.onerror=e=>{
     if(rec!==listening)return;
-    cancelMic(['not-allowed','service-not-allowed'].includes(e.error)?'無法使用麥克風，請確認網站權限或改用點選。':e.error==='network'?'語音辨識無法連線，請稍後重試。':'沒有聽清楚，請再試一次。',true);
+    pendingSpeech=null;askAgain(['not-allowed','service-not-allowed'].includes(e.error)?'無法使用麥克風，請確認網站權限或改用點選。':e.error==='network'?'語音辨識無法連線，請稍後重試。':e.error==='audio-capture'?'無法取得麥克風，請檢查裝置或改用點選。':'沒有聽清楚，可以再說一次嗎？');
    };
-   rec.onend=()=>{if(rec===listening)cancelMic('沒聽到聲音，請再試一次。',true)};
-   micTimer=setTimeout(()=>{if(rec===listening)cancelMic('聆聽已結束，請再試一次。',true)},20000);
+   rec.onend=()=>{if(rec===listening){pendingSpeech=null;askAgain('沒聽到聲音，可以再說一次嗎？')}};
+   micTimer=setTimeout(()=>{if(rec===listening){pendingSpeech=null;askAgain('聆聽已結束，可以再說一次嗎？')}},20000);
    rec.start();
   }catch{cancelMic('麥克風無法啟動，請改用點選或打字。',true)}
  };
@@ -1108,14 +1138,4 @@ export function mountDaily(pause,request,offline){
 
 export {bank,plan,assess,puck,point};
 
-export function spokenChoice(clean,labels){
- const s=clean.replace(/^(?:我的答案是|答案是|我要選|我選擇|我選|選擇|選|我要|回答)/,'').replace(/^(?:第|選項)/,'');
- const match=s.match(/^([123一二三兩壹貳參])(?:號|個|項|號圈|個圈|個選項)?$/);
- if(match){
-  const i=['1一壹','2二貳兩','3三參'].findIndex(a=>a.includes(match[1]));
-  return i<labels.length?i:-1;
- }
- const simplify=x=>x.replace(/^[123] · /,'').replace(/[\s，。！？!?、,.]/g,'').replace(/方$/,'');
- const hits=labels.map((x,i)=>simplify(x)===simplify(s)?i:-1).filter(i=>i>=0);
- return hits.length===1?hits[0]:-1;
-}
+export {spokenChoice} from './voice-intent.js';
