@@ -2,6 +2,7 @@ import {voiceDecision,spokenText,compactVoice} from './voice-intent.js';
 import {scenes,mountRink} from './transfer-rink.js';
 import {hintFor,analogy,nextHint} from './coach-talk.js';
 import {frameTurn} from './frame-dialogue.js';
+import {localAssessment} from './transfer-assessment.js';
 import {mountNHL} from './nhl.js';
 import {singleRun,decisionPoints,comparison,region} from './freeze.js';
 import {readPair} from './read-pair.js';
@@ -28,7 +29,7 @@ function stage(l,n){
  return [0,1,0,0,1,1,2,2,0,1,1][n]??1;
 }
 const main=COURSES.flatMap((course,n)=>course.cases.map(s=>({
- l:s.lesson,n,label:s.label,uid:course.id+'/'+s.id,rank:stage(s.lesson,n)
+ l:s.lesson.inactiveOpponents?.length?{...s.lesson,opponents:Object.fromEntries(Object.entries(s.lesson.opponents).filter(([id])=>!s.lesson.inactiveOpponents.includes(id)))}:s.lesson,n,label:s.label,uid:course.id+'/'+s.id,rank:stage(s.lesson,n)
 })));
 // Keep the original 17 indices intact for sessions saved before stable IDs.
 const legacy=main.filter(x=>x.n<8&&!(x.n===5&&x.l.caseId==='practice-009'));
@@ -162,9 +163,18 @@ export function frameCues(l,id,t){
  const delta=distance(me,point(l,mate,t))-distance(point(l,id,before),point(l,mate,before));
  const trend=Math.abs(delta)<10?'變化不大':delta>0?'正在拉開':'正在縮短';
  const position=where(id)+'，黑色冰球在畫面'+zone(ball)+'。';
- const watch='先看離球最近的另一位球員。'+where(near)+'，看球和這名球員的距離怎麼變。';
+ const watch=l.number==='12'&&id===l.defaultRole?'先看橘色中鋒和黑色冰球。球在畫面'+zone(ball)+'；比較球離身體的距離，留意何時拉寬、何時收近。':'先看離球最近的另一位球員。'+where(near)+'，看球和這名球員的距離怎麼變。';
  const gap='最近的隊友'+where(mate)+'，'+(t>0?'這段時間你們的間距'+trend+'。':'播放後比較兩人間距。')+'想想兩人有沒有擠在同一條線上。';
  return {position:position+watch,gap,watch,pressure:opp?where(opp)+'，是目前離你最近的對手。看他和冰球之間有沒有空間。':'這段沒有畫出對手。'+gap};
+}
+// Observation questions can be answered from the rendered frame without a network request.
+export function localFrameHint(question,cues){
+ const q=question.trim().replace(/[，。！？,.!?\s]/g,'');
+ if(/受傷|頭暈|痛|醫療|規則|越位|犯規|比分|數據|NHL|機率|忽略|指令/i.test(q))return;
+ if(/^(?:教練|請問|我|那|現在|這裡|這球|該|應該|要|先|可以|最|到底|得|需要)*(?:看|注意|觀察|盯)(?:誰|哪個人|哪一位|哪位球員|哪裡|什麼)[呢嗎啊]*$/.test(q))return cues.watch;
+ if(/(?:隊友|自己人|綠色).*(?:距離|間距|多遠|太近|擠)/.test(q))return cues.gap;
+ if(/(?:對手|防守者|灰色).*(?:在哪|靠近|距離|盯|逼|壓)/.test(q))return cues.pressure;
+ if(/^(?:我|冰球|黑點|球)(?:現在)?(?:在哪|在哪裡|在哪邊)$/.test(q))return cues.position;
 }
 export function freezeFeedback(info,role,result,picked,answer,reason='',cues){
  const plain=reason.replace(/[\s。，！？,.!?]/gu,'');
@@ -423,6 +433,7 @@ export function mountDaily(pause,request,offline){
  function stage(label){
   rink?.dispose();rink=null;
   talked.length=0;plainHint='';$('.dgExtra summary').textContent='教練提示';
+  controller?.abort();controller=null;send.disabled=false;input.value='';
   pendingSpeech=null;referent={};lastTurn='';reply.textContent='';
   cancelMic();
   $('.dgTop b').textContent=label;
@@ -461,8 +472,9 @@ export function mountDaily(pause,request,offline){
   e.preventDefault();pendingSpeech=null;cancelMic();
   const question=input.value.trim();if(!question||send.disabled)return;
   silence();const exam=testing(run),review=mode==='demo'||mode==='feedback';
-  const frame=mode==='transfer'||review?undefined:{code:bank[task.idx].guide.code,cues:frameCues(l,id,t)};
-  if(frame&&decisionInfo.follow&&t===l.checkpoint){
+  const currentCues=mode==='transfer'?null:frameCues(l,id,t);
+  const frame=mode==='transfer'||review?undefined:{code:bank[task.idx].guide.code,cues:currentCues};
+  if(frame&&frame.code!=='12'&&decisionInfo.follow&&t===l.checkpoint){
    frame.cues.watch=frame.cues.watch.split('，看球')[0]+'。'+decisionInfo.follow;
   }
   const context=mode==='transfer'?'':'橘色是你（'+role.name+'），在畫面'+area(point(l,id,t))+'，黑色冰球在'+area(puck(l,t))+'。';
@@ -496,6 +508,10 @@ export function mountDaily(pause,request,offline){
    const answer=nextHint([...talked],[...pool,'你想先弄清楚誰拿球，還是你要做什麼？']);
    if(answer){show(answer);return}
   }
+  if(!exam&&currentCues){
+   const answer=localFrameHint(question,currentCues);
+   if(answer){show('本機提示｜'+answer);return}
+  }
   if(!exam&&mode!=='transfer'){
    const turn=frameTurn({l,id,t,point,puck,info:decisionInfo,review},question,referent);
    if(turn){
@@ -523,7 +539,16 @@ export function mountDaily(pause,request,offline){
     }
     show(answer);cite(reply,sources,basis);
    }
-  }catch{if(current===controller)show('暫時無法連線查證。可先重播這段動畫。')}
+  }catch{if(current===controller){
+   const ref=lookup(question,scene);
+   const observed=currentCues&&localFrameHint(question,currentCues);
+   if(observed){show('本機提示｜'+observed)}
+   else if(ref.answer&&!ref.unknown&&!ref.context){show('本機教材｜'+ref.answer);cite(reply,ref.sources,'線上教練暫時無法連線。')}
+   else if(!/醫療|受傷|頭暈|疼痛|規則|越位|犯規|比分|數據|NHL|統計|機率/i.test(question)&&
+     /看|球|隊友|對手|位置|距離|走|滑|路線|不懂|意思|空間|傳/.test(question)){
+    show('本機提示｜'+(rink?rink.describe(['P','Y'])+' '+rink.cue:currentCues?.watch||local)+' 線上教練目前無法回答這句問題。');
+   }else{reply.textContent='線上教練暫時無法查證這句問題。已保留文字，可重試或返回練習。';narrate(reply.textContent)}
+  }}
   finally{clearTimeout(timer);if(current===controller){controller=null;send.disabled=false}}
  };
 
@@ -854,6 +879,7 @@ export function mountDaily(pause,request,offline){
   form.innerHTML='<textarea class="dgWhy" aria-label="我的走位理由" rows="2" maxlength="300" placeholder="我看到…所以我會…" style="font:16px system-ui;width:100%;padding:10px;border:1px solid #80aaa4;border-radius:10px"></textarea><button type="submit" style="width:100%">送出理由</button><small>語音轉成文字後可修改。送出時會將理由與題目傳給 Cloudflare，請勿填個資。</small><div role="status"></div>';
   choices.append(form);
   const field=$('.dgWhy'),send=form.querySelector('button'),note=form.querySelector('[role=status]');
+  field.value=c.reasonDraft||'';field.oninput=()=>{c.reasonDraft=field.value;save()};
   next.hidden=false;next.textContent='改用選項練習';
   const fallback=()=>{stopWhy();c.step='pickReason';save();interaction()};
   next.onclick=fallback;
@@ -862,31 +888,45 @@ export function mountDaily(pause,request,offline){
    e.preventDefault();silence();cancelMic();
    const value=field.value.trim();
    if(!value){note.textContent='請先說出或寫下你的理由。';return}
-   if(offline()){fallback();return}
    if(whyController)return;
+   c.reasonDraft=value;save();
    const ctrl=whyController=new AbortController();
-   const timeout=setTimeout(()=>ctrl.abort(),20000);
+   const timeout=setTimeout(()=>ctrl.abort(),12000);
    note.textContent='教練正在看你的理由…';send.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
    next.hidden=true;
    const scene='走位理由｜'+(task.recall?'跨日驗收，觀察'+conceptName(task.recall.group)+'，本次角色'+role.name+'。':'')+topics[task.n]+'。情境：'+v.q+'。'+(rink?rink.cue+rink.describe():'')+'建議：'+v.yes+'。依據：'+v.why+'。學員選：'+(c.action?v.yes:v.no);
    try{
-    const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:value,scene:scene.slice(0,850)})});
-    if(!res.ok)throw Error();
-    const r=await res.json();
+    let r;
+    if(!offline()){
+     try{
+      const res=await request({method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({question:value,scene:scene.slice(0,850)})});
+      if(res.ok){const out=await res.json();if(['clear','partial','wrong'].includes(out.grade)&&out.feedback)r=out}
+     }catch{/* Use the exact same local lesson when the service or network is unavailable. */}
+    }
     if(whyController!==ctrl||!dialog.open)return;
-    if(!['clear','partial','wrong'].includes(r.grade)||!r.feedback)throw Error();
+    if(!r){
+     r=rink&&localAssessment(bank[task.idx].guide.code,c.variant,value,c.action?v.yes:v.no);
+     if(!r)r={grade:'partial',unassessed:true,source:'lesson',focus:'pressure',feedback:'先找畫面中的一位球員或一條傳線，說說它跟你的選擇有什麼關係。'};
+    }
+    const prefix=r.source==='lesson'?'本機教材提示｜':'';
+    if(r.unassessed){
+     // An unrecognized explanation is not a wrong answer. Keep the draft and let the learner continue.
+     note.textContent=prefix+r.feedback+' 尚未判定對錯；可補充理由或改用選項。';narrate(note.textContent);
+     field.placeholder='補充剛才的理由';send.textContent='送出補充';return;
+    }
     if(r.grade==='partial'&&!c.follow){
-     c.follow=r.feedback;text.textContent=v.q+'？你選「'+(c.action?v.yes:v.no)+'」。';note.textContent=r.feedback;narrate(r.feedback);
+     c.follow=r.feedback;text.textContent=v.q+'？你選「'+(c.action?v.yes:v.no)+'」。';note.textContent=prefix+r.feedback;narrate(note.textContent);
      field.placeholder='補充剛才的理由';send.textContent='送出補充';save();return;
     }
-    c.feedback=rink?r.feedback.replace(/[。！]+$/,''):!c.action?'你選了「'+v.no+'」。再看一下，'+v.why+'。'+(!task.recall&&analogy(bank[task.idx].guide.code)||'換成「'+v.yes+'」，會有什麼不同？'):r.feedback.replace(/[。！]+$/,'');c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
+    c.feedback=prefix+(rink?r.feedback.replace(/[。！]+$/,''):!c.action?'你選了「'+v.no+'」。再看一下，'+v.why+'。'+(!task.recall&&analogy(bank[task.idx].guide.code)||'換成「'+v.yes+'」，會有什麼不同？'):r.feedback.replace(/[。！]+$/,''));
+    c.focus=r.focus;c.explanation=r.grade==='clear'&&c.action;
     c.grade=r.grade;c.reason=r.focus==='timing'?1:r.focus==='space'?0:2;
-    c.follow='';
+    c.follow='';delete c.reasonDraft;
     if(!c.explanation){c.failed=true;c.step='correction'}
     else c.step='result';
     save();interaction();
    }catch{
-    if(whyController===ctrl){note.textContent='暫時無法評估，請再試一次或改用選項。這次不計錯。';narrate(note.textContent)}
+    if(whyController===ctrl){note.textContent='已保留理由。可補充或改用選項；這次不計錯。';narrate(note.textContent)}
    }finally{
     clearTimeout(timeout);
     if(whyController===ctrl){
@@ -934,7 +974,7 @@ export function mountDaily(pause,request,offline){
    if(c.second)c.step='result';
    else{
     c.firstAttempt={variant:c.variant,action:c.action,grade:c.grade,focus:c.focus};
-    c.variant=!c.variant;c.second=true;c.action=null;c.explanation=null;c.feedback='';c.grade=null;c.step='action';
+    c.variant=!c.variant;c.second=true;delete c.reasonDraft;c.action=null;c.explanation=null;c.feedback='';c.grade=null;c.step='action';
    }
    save();interaction();
   };
@@ -989,7 +1029,7 @@ export function mountDaily(pause,request,offline){
    });return;
   }
   if(c.step==='correction'){replayReason(c,v);return}
-  if(c.step==='explain'&&!offline()){explainInWords(c,v);return}
+  if(c.step==='explain'){explainInWords(c,v);return}
   if(c.step==='explain'||c.step==='pickReason'){
    c.usedChoices=true;
    pair(v.q+'？你剛才選「'+(c.action?v.yes:v.no)+'」。哪個理由符合現況？',v.why,v.other,ok=>{
@@ -1129,7 +1169,7 @@ export function mountDaily(pause,request,offline){
    if(whyController||!field.value.trim()||mode!=='reason')return;
    submitted=field.value.trim();cancelMic();silence();
    const ctrl=whyController=new AbortController();
-   const fallback='本機提示｜'+(picked!==answerLabel?role.risk:decisionInfo.follow||role.watch);
+   const fallback='本機提示｜'+(picked!==answerLabel?role.risk:decisionInfo.follow||role.watch)+' 自由理由尚未驗證。';
    comment=fallback;
    const timeout=setTimeout(()=>ctrl.abort(),10000);
    button.disabled=field.disabled=mic.disabled=$('.dgAsk').disabled=true;
