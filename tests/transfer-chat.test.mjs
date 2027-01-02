@@ -36,7 +36,8 @@ for(const [code,pair] of scenes)for(const [i,{cue,tracks}] of pair.entries()){
  assert.equal(full.source,'model');assert.equal(full.grade,'clear');
  const missing=await (await run('我覺得比較好',v.yes,offline)).json();
  assert.equal(missing.source,'lesson');assert.equal(missing.grade,'partial');
- assert.equal((await run('這個角度可能也有機會',v.yes,offline)).status,503);
+ const unknown=await (await run('這個角度可能也有機會',v.yes,offline)).json();
+ assert.equal(unknown.grade,'partial');assert.equal(unknown.unassessed,true);assert.equal(unknown.source,'lesson');
  n++;
 }
 assert.equal(n,90);console.log('PASS 90 grounded follow-ups and 270 grade renderings');

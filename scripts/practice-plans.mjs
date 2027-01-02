@@ -110,12 +110,12 @@ function scenario(p,plan){
   roles[id]={name:names[id],job,watch,why:purpose,risk:isLead?'若略過「'+ticks[1]+'」，就容易在還沒看清空間時提早做決定。':assignment?'若只盯著球，就不容易在「'+ticks[1]+'」時判斷何時該'+job+'。':cuesByRole[id]+' 只盯球會錯過「'+job+'」的時機。',prediction,points,
    tasks:isLead?cues:[watch,'在「'+ticks[1]+'」時確認自己和'+names[lead]+'的距離。',job,purpose]};
  }
- const setting=(def?'左側為己方球門。':'向右側球門推進。')+(n===11?'RW 是場外觀察員，不參與四人方陣。':n===19?'中鋒從中路往側牆，左翼從底角持球切入。只有這兩人參與，其他人等候輪替。':'')+(observers?'底線等候的灰色標記不參與本輪。':'')+'路線為教學示意，時間與距離經過調整。';
+ const setting=(def?'左側為己方球門。':'向右側球門推進。')+(n===11?'RW 是場外觀察員，不參與四人方陣。':n===19?'中鋒從中路往側牆，左翼從底角持球切入。只有這兩人參與，其他人等候輪替。':'')+(observers?'本段只顯示參與示範的防守者，等候輪替者不畫在冰場上。':'')+'路線為教學示意，時間與距離經過調整。';
  const parts=p.body.split(/\n\n+/);
  const drill=parts.find(x=>x.startsWith('練法'))||parts.slice(0,-1).join(' ');
  const check=parts.find(x=>x.startsWith('自我檢查'))||parts.at(-1);
  return {id:'practice-'+p.id,label:p.title,revision:1,content:{
-  title:p.title,duration:10,checkpoint:4,predictionTime:8,previewTime:0,defaultRole:lead,roles,opponents,
+  title:p.title,duration:10,checkpoint:4,predictionTime:8,previewTime:0,defaultRole:lead,roles,opponents,...(observers?{inactiveOpponents:Object.keys(opponents).filter(id=>!custom[id])}:{}),
   eyebrow:p.level+' · '+p.category,setting,direction:def?'defend':'attack',question,practiceIntro:question,learningFocus:why,
   supportRoles:[...new Set([lead,'C',...(def?['LD','RD']:['LW','RW'])])].slice(0,3),
   context:setting+' '+p.body,source:{kind:'teaching',label:'CourtIQ Ice 教學改編'},ticks,
@@ -210,7 +210,26 @@ export function integrate(base,practices){
   if(n==='26'){
    p.LW.points=path('271,147 344,149 435,155 575,154 679,157 762,180');
    p.RW.points=path('283,452 351,459 430,450 566,459 672,455 817,383');
-   explain('先分左中右三條線。中鋒接回球進區後，右翼才往遠柱靠，左翼留在斜後方接應，不要三人同時擠向門前。');
+   // Explicit possession: LD carries, passes to LW, LW carries then passes to C.
+   // Endpoints are picked from the moving receivers at each segment boundary.
+   l.puckSegments=[
+    {kind:'follow',start:0,end:1.2,role:'LD'},
+    {kind:'pass',start:1.2,end:2.8,fromRole:'LD',toRole:'LW'},
+    {kind:'follow',start:2.8,end:6.2,role:'LW'},
+    {kind:'pass',start:6.2,end:7.6,fromRole:'LW',toRole:'C'},
+    {kind:'follow',start:7.6,end:10,role:'C'}
+   ];
+   // Defensive players retreat on their own depth; avoid the central receiver overlap.
+   o.OC=path('400,300 465,315 565,340 665,345 790,340 855,340');
+   o.OL=path('410,110 480,110 585,116 690,115 805,112 860,120');
+   o.OR=path('400,490 480,489 570,490 670,493 810,485 875,478');
+   o.ODL=path('520,230 572,224 657,228 742,225 848,218 870,216');
+   o.ODR=path('520,385 572,390 657,400 742,402 848,390 870,389');
+   l.phases[0].cue='左後衛帶球，兩翼與中鋒保持分線。';
+   l.phases[1].cue='左後衛傳給左翼，左翼接穩後向前滑。';
+   l.phases[2].cue='左翼沿外側持球，傳給進區的中鋒；右翼保持另一側寬度。';
+   l.phases[3].cue='中鋒接球後往門前威脅區，兩翼錯開深度接應。';
+   explain('先分左中右三條線。左後衛傳左翼，左翼沿外側控球後再傳給中鋒進區。右翼保留遠側，左翼留在斜後方接應，不要三人同時擠向門前。');
   }
   if(n==='28'){l.phases[3].cue='左翼接穩再射，球停在門前，未判定是否得分。'}
   if(n==='33'){

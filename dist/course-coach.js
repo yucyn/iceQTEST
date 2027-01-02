@@ -15,7 +15,7 @@ export function snapshot(s){
  const frame=time=>[
   '球'+xy(puck(time)),
   '我方'+ROLE_IDS.map(id=>LESSON.roles[id].name+xy(position(id,time))).join(' '),
-  '對手'+Object.entries(l.opponents).map(([id,points])=>(LESSON.roles[id.slice(1)]?.name||id)+xy(sample(points,time))).join(' ')
+  '對手'+Object.entries(l.opponents).filter(([id])=>!l.inactiveOpponents?.includes(id)).map(([id,points])=>(LESSON.roles[id.slice(1)]?.name||id)+xy(sample(points,time))).join(' ')
  ].join(' ');
  const goal=l.direction==='defend'?'對方向左進攻':'己方向右進攻';
  const hint=blind?'先找球，再看你和最近的對手之間有哪些空間。'+(r.prediction||''):
@@ -51,7 +51,7 @@ export function mountCoach(state,pause){
  mountDaily(pause,log.requestCoach,()=>local.checked||document.getElementById('dailyOffline').checked);
  const map=mountCoachMap(document.getElementById('rink'),log,()=>{
   const l=LESSON;
-  const players=[...ROLE_IDS,...Object.keys(l.opponents)].map(id=>{
+  const players=[...ROLE_IDS,...Object.keys(l.opponents).filter(id=>!l.inactiveOpponents?.includes(id))].map(id=>{
    const opp=id.startsWith('O'),role=opp?({OL:'LW',OR:'RW',ODL:'LD',ODR:'RD'}[id]||id.slice(1)):id;
    const name=l.roles[role]?.name||role;
    const prefix='(?:對方|對手|敵方|對面)(?:的)?';

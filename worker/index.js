@@ -99,7 +99,7 @@ export default {
      if(reason==='limit'&&Date.now()>=retryAfter)retryAfter=Math.min(Date.now()+300000,(Math.floor(Date.now()/86400000)+1)*86400000);
      const fallback=assess(transfer,scene,question,null);
      if(!fallback)return Response.json({reason},{headers,status:503});
-     return Response.json({...fallback,source:'lesson',reason,focus:'pressure',feedback:'教材提示｜'+fallback.feedback},{headers});
+     return Response.json({...fallback,source:'lesson',reason,focus:transfer?.code==='26'?'space':'pressure',feedback:fallback.feedback},{headers});
     }
     let obj;
     try{obj=typeof result.response==="object"?result.response:JSON.parse(result.response.match(/\{[^{}]*\}/)[0])}catch{return fail(502)}

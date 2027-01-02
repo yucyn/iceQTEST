@@ -28,7 +28,7 @@ export function validateCourses(courses){
    if(caseIds.has(scenario.id))fail(q+'.id','同課程情境 ID 重複');caseIds.add(scenario.id);text(scenario.label,q+'.label');
    if(!Number.isInteger(scenario.revision)||scenario.revision<1)fail(q+'.revision','須為正整數');
    const c=scenario.content,r=q+'.content';if(!object(c,r))return;
-   fields(c,r,['duration','checkpoint','predictionTime','title','subtitle','context','roles','opponents','phases','eyebrow','practiceIntro','source','takeaways','supportRoles','puckSegments','defaultRole','question','setting','ticks','direction','previewTime','learningFocus']);
+   fields(c,r,['duration','checkpoint','predictionTime','title','subtitle','context','roles','opponents','phases','eyebrow','practiceIntro','source','takeaways','supportRoles','puckSegments','defaultRole','question','setting','ticks','direction','previewTime','learningFocus','inactiveOpponents']);
    for(const f of ['title','context','eyebrow','practiceIntro'])text(c[f],r+'.'+f);
    for(const f of ['subtitle','question','setting','learningFocus'])if(c[f]!==undefined)text(c[f],r+'.'+f);
    number(c.duration,r+'.duration',.1,3600);const d=c.duration;
@@ -42,6 +42,7 @@ export function validateCourses(courses){
    if(!Array.isArray(c.phases)||!c.phases.length)fail(r+'.phases','至少一個階段');
    else c.phases.forEach((v,i)=>{const z=`${r}.phases[${i}]`;if(!object(v,z))return;fields(v,z,['start','end','title','body','cue']);text(v.title,z+'.title');text(v.cue,z+'.cue');if(v.body!==undefined)text(v.body,z+'.body');number(v.start,z+'.start',0,d);number(v.end,z+'.end',0,d);if(v.end<=v.start||v.start!==(i?c.phases[i-1]?.end:0)||(i===c.phases.length-1&&v.end!==d))fail(z,'階段須連續涵蓋整段影片，不可重疊或留空');});
    if(object(c.roles,r+'.roles')){fields(c.roles,r+'.roles',ROLES);for(const id of ROLES){const role=c.roles[id],z=r+'.roles.'+id;if(!object(role,z))continue;fields(role,z,['name','job','watch','risk','prediction','why','points','tasks','practiceIntro']);for(const f of ['name','job','watch','risk','prediction','why'])text(role[f],z+'.'+f);if(role.practiceIntro!==undefined)text(role.practiceIntro,z+'.practiceIntro');paths(role.points,z+'.points',d);if(!Array.isArray(role.tasks)||role.tasks.length!==c.phases?.length||role.tasks.some(x=>typeof x!=='string'||!x.trim()))fail(z+'.tasks','每個階段須有對應的球員工作文字');}}
+   if(c.inactiveOpponents!==undefined&&(!Array.isArray(c.inactiveOpponents)||new Set(c.inactiveOpponents).size!==c.inactiveOpponents.length||c.inactiveOpponents.some(id=>!Object.hasOwn(c.opponents||{},id))))fail(r+'.inactiveOpponents','須為已知且不重複的等候球員');
    if(object(c.opponents,r+'.opponents')){fields(c.opponents,r+'.opponents',OPPONENTS);for(const id of OPPONENTS)paths(c.opponents[id],r+'.opponents.'+id,d);}
    if(object(c.source,r+'.source')){fields(c.source,r+'.source',['label','url','kind','fileName']);text(c.source.label,r+'.source.label');if(c.source.url!==undefined){try{if(!['http:','https:'].includes(new URL(c.source.url).protocol))throw Error();}catch{fail(r+'.source.url','來源連結須為 HTTP／HTTPS');}}for(const k of ['kind','fileName'])if(c.source[k]!==undefined)text(c.source[k],r+'.source.'+k);}
    if(!Array.isArray(c.takeaways)||c.takeaways.length!==3)fail(r+'.takeaways','須有三個重點');else c.takeaways.forEach((v,i)=>{const z=`${r}.takeaways[${i}]`;if(object(v,z)){fields(v,z,['title','body']);text(v.title,z+'.title');text(v.body,z+'.body');}});
